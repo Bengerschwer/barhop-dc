@@ -1,0 +1,12 @@
+{
+  "name": "barhop-dc",
+  "private": true,
+  "type": "module",
+  "description": "Barhop DC beta: a live map of happy hours, installable on iPhone.",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "check": "node scripts/validate.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

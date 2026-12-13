@@ -1,1 +1,143 @@
-# barhop-dc
+# Barhop DC (beta)
+
+A live map of happy hours in Washington, DC. Each pin shows a drink emoji and a price. Coral pins are on now; cream pins start later today. Testers open one link and add the app to their iPhone Home Screen. When the team adds or changes a happy hour, testers see it within a minute or two, with no app update.
+
+- **The app** (for testers): `https://<your-github-name>.github.io/barhop-dc/`
+- **Team preview** (also shows bars marked Hidden): `…/barhop-dc/?preview`
+- **Data editor** (for the team): `…/barhop-dc/editor/`
+
+## How it fits together
+
+```
+data/bars.csv            one row per bar: name, location, neighborhood…
+data/happy_hours.csv     one row per deal: bar, days, times, drink type, price
+        │
+        ▼  every push to main (or "Publish to testers" in the editor)
+GitHub Actions: checks the data ──► builds the site ──► GitHub Pages
+        │                                     │
+        ▼  bad data stops here;               ▼
+   testers keep the last good version    testers' phones check for new data
+                                         when the app opens and every minute
+```
+
+There is no server or database. The happy hours live in two CSV files in this repository, so every change is saved in the history and can be undone.
+
+## One-time setup
+
+1. **Create the repository on GitHub.** Make it **Public**: GitHub Pages is free for public repositories. Everything in it is public, including the happy hour data; tokens are never stored in it.
+2. **Push this folder to it** (see "Pushing for the first time" below).
+3. **Turn on GitHub Pages:** in the repository go to **Settings › Pages**, and under **Build and deployment › Source** choose **GitHub Actions**.
+4. **Start the first deploy:** go to the **Actions** tab, open **Publish app** and click **Run workflow** (or push any change). After about a minute the site is live at `https://<your-github-name>.github.io/barhop-dc/`.
+5. **Remove the sample bars.** The repository ships with three "Example:" bars marked Hidden so you can see how everything works at `/?preview`. Remove them in the editor before you invite testers.
+
+### Pushing for the first time
+
+Create the empty repository on GitHub first (no README, no .gitignore), then from this folder:
+
+```bash
+git remote add origin https://github.com/<your-github-name>/barhop-dc.git
+```
+
+```bash
+git push -u origin main
+```
+
+## Adding happy hours
+
+### With the editor (easiest, works on a phone)
+
+1. Open `…/barhop-dc/editor/`.
+2. The first time on each device, connect a GitHub token. The editor walks you through it. In short: on GitHub go to **Settings › Developer settings › Fine-grained tokens › Generate new token**. Under **Repository access**, pick **Only select repositories** and choose this repository. Under **Repository permissions**, set **Contents** to **Read and write**. The token stays in that browser only.
+3. Click **+ Add bar**, search for the bar by name or address (or tap the map), then add one card per deal. New cards copy the days and times of the card above, so a "$4 drafts, $6 wine, $7 cocktails, 4–7 PM" happy hour takes three quick cards.
+4. Press **Publish to testers.** That makes one commit to `data/`. GitHub checks it and redeploys, and testers see it about a minute later.
+
+Unpublished edits are saved on your device, so closing the tab doesn't lose them. If two people publish at the same time, each person's bars are merged in; nobody overwrites the other.
+
+Use **Hidden** for a bar you're still checking. It shows at `/?preview` for the team but not for testers.
+
+### By editing the CSV files
+
+You can also edit `data/bars.csv` and `data/happy_hours.csv` directly on GitHub (pencil icon), or in Google Sheets or Excel and upload them back. Download them as CSV and keep the header row.
+
+**data/bars.csv**
+
+| column | required | example | notes |
+|---|---|---|---|
+| id | yes | `copper-tap` | a-z, 0-9 and dashes; never change it once testers use it |
+| name | yes | `The Copper Tap` | |
+| lat, lng | yes | `38.9170`, `-77.0320` | in Google Maps, right-click the bar and click the coordinates to copy them |
+| address | | `1500 14th St NW` | |
+| neighborhood | | `Logan Circle` | |
+| website | | `https://…` | website or Instagram |
+| notes | | `Bar seating only` | shown to testers |
+| status | | `live` or `hidden` | blank means live |
+| last_checked | | `2026-12-13` | when someone last confirmed the happy hours; shown to testers |
+
+**data/happy_hours.csv** (one row per deal)
+
+| column | required | examples |
+|---|---|---|
+| bar_id | yes | the bar's `id` |
+| days | yes | `Mon-Fri`, `Daily`, `Weekends`, `Tue-Thu`, `Mon, Wed, Fri`, `Fri-Sun` |
+| start | yes | `4pm`, `4:30pm`, `16:00` (a bare `4` means 4 PM) |
+| end | yes | `7pm`, `1am`, `close` (close counts as 2 AM; times past midnight carry over to the next day) |
+| category | yes | `beer`, `cocktail`, `wine`, `spirit` (shots, rails, whiskey), `any` (all drinks) |
+| drink | | `Coors Light`, `Mojito`, `Rail drinks`; leave blank for the whole category |
+| price | yes | `$5`, `$5.50`, `$2 off`, `50% off`, `half price` |
+| regular_price | | `$8` (shown crossed out) |
+| notes | | `Drafts only` |
+
+All times are DC time, whatever time zone a tester's phone is set to.
+
+If a row has a mistake, the **Publish app** run fails with a red ❌ on the commit. The **Actions** tab names the file, line and problem, and testers keep the last good version until it's fixed. To check before pushing, run `npm run check`.
+
+## Sharing with testers
+
+Send this (fill in your link):
+
+> I'm testing a happy hour map for DC and would love your feedback.
+> 1. On your iPhone, open **https://YOUR-NAME.github.io/barhop-dc/** in Safari.
+> 2. Tap the **Share** button (the square with an arrow), scroll down and tap **Add to Home Screen**, then **Add**.
+> 3. Open **Barhop** from your Home Screen. Allow location to sort bars by distance.
+
+It opens full-screen like a regular app and shows a tip about adding it to the Home Screen when opened in Safari. Android works too: Chrome offers **Install app** or **Add to Home screen** from its menu.
+
+## How testers get updates
+
+- The app checks `data/version.json` when it opens, whenever it comes back to the foreground, and every minute while it's open. When the data changes, it reloads and shows "Happy hours updated".
+- App code updates (anything in `app/`) reach testers the next time they open the app.
+- It works offline with the last data it downloaded. Map tiles need a connection.
+
+## Running it on your computer
+
+You need Node.js 18 or newer. No packages to install.
+
+```bash
+npm run dev
+```
+
+Then open http://localhost:8080 (team view: http://localhost:8080/?preview). Edits to the CSV files show up in the open app within a minute. Other commands: `npm run check` checks the data; `npm run build` builds the site into `_site/`.
+
+## What's where
+
+```
+app/                   the website (copied to GitHub Pages as-is)
+  index.html           tester app
+  editor/index.html    data editor for the team
+  js/data.js           CSV, day, time and price rules, shared by app, editor and checks
+  js/app.js            map, list, bar details, "when are you going" picker
+  js/editor.js         editor and publish-to-GitHub logic
+  js/config.js         city, time zone, map center, repository
+  sw.js, manifest.webmanifest, icons/   Home Screen app and offline support
+  vendor/leaflet/      map library (Leaflet 1.9.4, BSD-2-Clause)
+data/                  the happy hours (edit these)
+scripts/               validate.mjs (data check), build.mjs, serve.mjs (local preview)
+.github/workflows/     publish.yml (check + deploy on push), check.yml (check pull requests)
+```
+
+## Limits to know about
+
+- **Map tiles** come from CARTO's free basemaps (OpenStreetMap data), which is fine for a beta with friends. A public launch needs a tile provider account (CARTO, MapTiler, Stadia or Mapbox); change the URL in `app/js/app.js`.
+- **Address search** in the editor uses OpenStreetMap's free Nominatim service, which allows light use (one search per click is fine). It doesn't know every bar by name; the street address or a tap on the map always works.
+- **Everything in the repository is public**, including `data/`. Keep notes factual.
+- **Bar-side pricing** (bars changing their own prices live, flash deals) isn't part of this beta. The data is entered by the team. The next step for that would be bar accounts and a real database.

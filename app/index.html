@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Barhop DC</title>
+<meta name="description" content="Happy hours near you in Washington, DC, on a live map.">
+<meta name="theme-color" content="#170d13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Barhop">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of happy hours"></div>
+
+<header class="top">
+  <div class="bar">
+    <div class="brand">Barhop <span>DC beta</span></div>
+    <button class="pill" id="when" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span id="whenLabel">Now</span>
+    </button>
+    <button class="pill round" id="locate" aria-label="Show bars near me">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" class="fill"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
+    </button>
+  </div>
+  <div class="chips" id="filters" role="group" aria-label="Drink type"></div>
+</header>
+
+<section id="sheet" class="peek" aria-label="Happy hours list">
+  <button class="handle" id="handle" aria-label="Show more of the list"><i></i></button>
+  <div id="sheetBody" aria-live="polite"><p class="loading">Loading happy hours…</p></div>
+</section>
+
+<div class="dlg" id="whenDlg" role="dialog" aria-modal="true" aria-labelledby="whenTitle" hidden>
+  <div class="dlgcard">
+    <h2 id="whenTitle">When are you going out?</h2>
+    <div class="daychips" id="whenDays"></div>
+    <label class="field" for="whenTime">Time
+      <select id="whenTime"></select>
+    </label>
+    <div class="dlgacts">
+      <button class="btn alt" id="whenNow">Right now</button>
+      <button class="btn" id="whenApply">Show happy hours</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" hidden></div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

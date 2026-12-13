@@ -1,0 +1,16 @@
+# Checks data changes proposed in a pull request before they are merged.
+name: Check data
+
+on:
+  pull_request:
+    paths: ['data/**', 'app/js/data.js', 'scripts/validate.mjs']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/validate.mjs
