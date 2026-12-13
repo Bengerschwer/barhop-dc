@@ -97,6 +97,11 @@ export function daysLabel(days) {
   if (k === '0,1,2,3,4,5,6') return 'Every day';
   if (k === '1,2,3,4,5') return 'Mon–Fri';
   if (k === '0,6') return 'Weekends';
+  // one run that wraps past the weekend, like Sun–Thu or Thu–Mon
+  if (days.length >= 3 && days.length < 7) {
+    const has = d => days.includes(d), s = [0, 1, 2, 3, 4, 5, 6].filter(d => has(d) && !has((d + 6) % 7));
+    if (s.length === 1) return `${DAYS[s[0]]}–${DAYS[(s[0] + days.length - 1) % 7]}`;
+  }
   // collapse runs in Mon..Sun order: Mon–Thu, Sat
   const ord = WEEK_ORDER.filter(d => days.includes(d)), idx = ord.map(d => WEEK_ORDER.indexOf(d)), parts = [];
   for (let i = 0; i < ord.length; i++) {

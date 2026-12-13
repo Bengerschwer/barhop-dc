@@ -44,10 +44,12 @@ git push -u origin main
 
 ## Adding happy hours
 
+**Step-by-step guide with screenshots:** [docs/adding-happy-hours.md](docs/adding-happy-hours.md). It covers precise locations, happy hour times and full drink menus.
+
 ### With the editor (easiest, works on a phone)
 
 1. Open `…/barhop-dc/editor/`.
-2. The first time on each device, connect a GitHub token. The editor walks you through it. In short: on GitHub go to **Settings › Developer settings › Fine-grained tokens › Generate new token**. Under **Repository access**, pick **Only select repositories** and choose this repository. Under **Repository permissions**, set **Contents** to **Read and write**. The token stays in that browser only.
+2. The first time on each device, connect a GitHub token. The editor walks you through it. In short: on GitHub go to **Settings › Developer settings › Fine-grained tokens › Generate new token**. Under **Repository access**, pick **Only select repositories** and choose this repository. Under **Repository permissions**, set **Contents** to **Read and write**. Teammates who are collaborators (not the owner) use a classic token with only the **public_repo** scope instead. The token stays in that browser only.
 3. Click **+ Add bar**, search for the bar by name or address (or tap the map), then add one card per deal. New cards copy the days and times of the card above, so a "$4 drafts, $6 wine, $7 cocktails, 4–7 PM" happy hour takes three quick cards.
 4. Press **Publish to testers.** That makes one commit to `data/`. GitHub checks it and redeploys, and testers see it about a minute later.
 

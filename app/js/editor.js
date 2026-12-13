@@ -165,9 +165,10 @@ function renderSignin(error = '') {
       <li>Under <b>Permissions › Repository permissions</b>, set <b>Contents</b> to <b>Read and write</b>.</li>
       <li>Click <b>Generate token</b>, copy it and paste it below.</li>
     </ol>
+    <p class="small" style="font-size:15px">Not the repository's owner? Ask the owner to add you as a collaborator, then make a <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">classic token</a> instead with only the <b>public_repo</b> box ticked. Fine-grained tokens don't list repositories owned by other people.</p>
     <form id="signinForm">
       <label for="repoIn">Repository (owner/name)<input type="text" id="repoIn" required value="${esc(S.repo)}" placeholder="your-github-name/barhop-dc" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-      <label for="tokIn">Token<input type="password" id="tokIn" required placeholder="github_pat_…" autocomplete="off"></label>
+      <label for="tokIn">Token<input type="password" id="tokIn" required placeholder="github_pat_… or ghp_…" autocomplete="off"></label>
       ${error ? `<p class="err">${esc(error)}</p>` : ''}
       <button class="btn">Connect</button>
       <p class="small">The token stays in this browser only. It is never added to the repository or shown to testers.</p>
@@ -234,7 +235,8 @@ function renderForm() {
   if (emap) { emap.remove(); emap = null; emarker = null; }
   if (!x) {
     $('#form').innerHTML = `<div class="blank"><h2>Pick a bar to edit, or add a new one</h2>
-      <p>Each bar has a location and any number of happy hour deals. When you're done, press <b>Publish to testers</b>. Testers see changes about a minute later.</p></div>`;
+      <p>Each bar has a location and any number of happy hour deals. When you're done, press <b>Publish to testers</b>. Testers see changes about a minute later.</p>
+      <p><a href="https://github.com/${esc(S.repo)}/blob/${esc(S.branch)}/docs/adding-happy-hours.md" target="_blank" rel="noopener">Step-by-step guide with screenshots</a></p></div>`;
     return;
   }
   const r = x.row, deleted = S.dirty[x.k] === 'delete';
@@ -249,8 +251,9 @@ function renderForm() {
       <label for="f-name">Bar name<input type="text" id="f-name" data-f="name" value="${esc(r.name)}" placeholder="e.g. The Copper Tap"></label>
       <div><span class="small" style="font-weight:600">Show to testers</span><br>
         <div class="seg" role="group" aria-label="Status" style="margin-top:4px"><button data-status="live" aria-pressed="${(r.status || 'live') !== 'hidden'}">Live</button><button data-status="hidden" aria-pressed="${(r.status || '').toLowerCase() === 'hidden'}">Hidden</button></div></div>
-      <div class="wide"><label for="f-search">Find the bar (name or address)</label>
-        <div class="find"><input type="text" id="f-search" placeholder="e.g. 1500 14th St NW, or a bar's name" value=""><button class="btn alt" id="findBtn">Search</button></div>
+      <div class="wide"><label for="f-search">Location: paste coordinates, or search an address or bar name</label>
+        <div class="find"><input type="text" id="f-search" placeholder="38.9097, -77.0316  or  1500 14th St NW" value="" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn alt" id="findBtn">Search</button></div>
+        <div class="here"><button class="btn alt sm" id="hereBtn">Use my current location</button><span class="small">Best when you're standing at the bar's door.</span></div>
         <ul class="results" id="results" hidden></ul>
         <div id="emap"></div>
         <div class="coords" id="coords"></div></div>
@@ -275,7 +278,7 @@ function renderBarProbs() {
   $('#barProbs').innerHTML = p.map(m => `<li>${esc(m)}</li>`).join('');
   $('#fTitle').textContent = x.row.name || 'New bar';
   const lat = parseFloat(x.row.lat), lng = parseFloat(x.row.lng);
-  $('#coords').textContent = isFinite(lat) && isFinite(lng) ? `Pin at ${lat.toFixed(5)}, ${lng.toFixed(5)}. Drag it or tap the map to adjust.` : 'No location yet: search above, or tap the map where the bar is.';
+  $('#coords').textContent = isFinite(lat) && isFinite(lng) ? `Pin at ${lat.toFixed(5)}, ${lng.toFixed(5)}. Drag it or tap the map to adjust.` : 'No location yet: paste coordinates or search above, or tap the map where the bar is.';
 }
 function renderHHs() {
   const x = cur();
@@ -315,7 +318,7 @@ function initFormMap(x) {
       emarker = L.marker(ll, { draggable: true, icon: L.divIcon({ className: 'pw', html: '<div class="mk"></div>', iconSize: [22, 22], iconAnchor: [11, 26] }) }).addTo(emap);
       emarker.on('dragend', () => setLoc(emarker.getLatLng()));
     } else emarker.setLatLng(ll);
-    if (pan) emap.setView(ll, Math.max(emap.getZoom(), 17));
+    if (pan) emap.setView(ll, Math.max(emap.getZoom(), 18));
   };
   if (has) place([lat, lng]);
   setTimeout(() => emap?.invalidateSize(), 50);
@@ -334,8 +337,8 @@ const shortStreet = s => s.replace(/\b(Street|Avenue|Road|Boulevard|Place|Drive|
 async function search() {
   const q = $('#f-search').value.trim(); if (!q) return;
   const res = $('#results');
-  const c = q.match(/^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/);
-  if (c) { const ll = { lat: +c[1], lng: +c[2] }; initFormMap.place([ll.lat, ll.lng], true); setLoc(ll); res.hidden = true; return; }
+  const ll = parseCoords(q);
+  if (ll) { initFormMap.place([ll.lat, ll.lng], true); setLoc(ll); res.hidden = true; fillFromReverse(ll); return; }
   res.hidden = false; res.innerHTML = '<li class="small" style="padding:10px">Searching…</li>';
   try {
     const [lng0, lat0] = [CONFIG.center[1], CONFIG.center[0]];
@@ -344,8 +347,46 @@ async function search() {
     const list = r.ok ? await r.json() : [];
     search.last = list;
     res.innerHTML = list.map((p, i) => `<li><button data-res="${i}">${esc(p.display_name)}</button></li>`).join('') ||
-      '<li class="small" style="padding:10px">Nothing found. Try the street address, or tap the map where the bar is. You can also paste coordinates from Google Maps, like 38.9171, -77.0321.</li>';
+      '<li class="small" style="padding:10px">Nothing found. Try the street address, paste the bar\'s coordinates (like 38.9171, -77.0321), or tap the map where the bar is.</li>';
   } catch { res.innerHTML = '<li class="small" style="padding:10px">Search is unavailable right now. Tap the map where the bar is instead.</li>'; }
+}
+// Accepts "38.9171, -77.0321", Apple Maps' "38.9171° N, 77.0321° W", and full Google Maps links.
+function parseCoords(q) {
+  let m = q.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || q.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ||
+    q.match(/[?&](?:q|ll|query|destination|daddr|sll)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
+  let lat, lng;
+  if (m) { lat = +m[1]; lng = +m[2]; }
+  else if ((m = q.match(/^\s*\(?\s*(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([NS])?\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])?\s*\)?\s*$/i))) {
+    lat = +m[1]; lng = +m[3];
+    if (m[2] && /s/i.test(m[2])) lat = -Math.abs(lat);
+    if (m[4] && /w/i.test(m[4])) lng = -Math.abs(lng);
+  } else return null;
+  if (lat < -60 && lat > -90 && lng > 20 && lng < 60) [lat, lng] = [lng, lat]; // pasted in the wrong order
+  if (CONFIG.center[1] < 0 && lng > 0 && Math.abs(lng + CONFIG.center[1]) < 2) lng = -lng; // west longitude missing its minus sign
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+function useHere() {
+  if (!navigator.geolocation) return toast("This browser can't share your location. Paste coordinates instead.");
+  toast('Finding your location…', 15000);
+  navigator.geolocation.getCurrentPosition(pos => {
+    const ll = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    initFormMap.place([ll.lat, ll.lng], true); setLoc(ll); fillFromReverse(ll);
+    toast(`Pin placed, accurate to about ${Math.max(1, Math.round(pos.coords.accuracy))} m. Zoom in and drag it to the door if it's off.`, 6000);
+  }, () => toast('Location is off for this browser. Allow it (iPhone: Settings › Privacy › Location Services › Safari Websites), or paste coordinates instead.', 8000),
+  { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+}
+// After pasting coordinates, look up the street address and neighborhood (only fills empty fields).
+async function fillFromReverse(ll) {
+  const x = cur(); if (!x || (x.row.address && x.row.neighborhood)) return;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${ll.lat}&lon=${ll.lng}`, { headers: { 'Accept-Language': 'en' } });
+    if (!r.ok || cur() !== x) return;
+    const a = (await r.json()).address || {};
+    if (!x.row.address && (a.road || a.pedestrian)) x.row.address = [a.house_number, shortStreet(a.road || a.pedestrian)].filter(Boolean).join(' ');
+    if (!x.row.neighborhood) x.row.neighborhood = a.neighbourhood || a.suburb || a.quarter || '';
+    $('#f-address').value = x.row.address; $('#f-hood').value = x.row.neighborhood;
+    touch(x);
+  } catch { }
 }
 function useResult(p) {
   const x = cur(), a = p.address || {};
@@ -434,6 +475,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || !S.model) return;
   const x = cur();
   if (t.id === 'findBtn') search();
+  else if (t.id === 'hereBtn') useHere();
   else if (t.dataset.res) useResult(search.last[+t.dataset.res]);
   else if (t.id === 'backList') { S.sel = null; $('#ed').classList.remove('has-sel'); renderList(); renderForm(); }
   else if (t.dataset.status) { x.row.status = t.dataset.status; touch(x); t.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); }

@@ -1,0 +1,204 @@
+# How to add a DC bar and its happy hour menu
+
+This guide shows how to get one bar into the app: its precise location, its happy hour days and times, and every happy hour drink with its name and price. It follows one example bar from start to finish. Screenshots are from an iPhone; the editor works the same on a computer.
+
+**Links**
+- Editor (to add bars): https://bengerschwer.github.io/barhop-dc/editor/
+- Team preview (see everything, including Hidden bars): https://bengerschwer.github.io/barhop-dc/?preview
+- Tester app: https://bengerschwer.github.io/barhop-dc/
+
+**On this page:** [1. Collect](#1-collect-the-information-at-the-bar) · [2. Connect](#2-connect-the-editor-once-per-device) · [3. Add the bar and its location](#3-add-the-bar-and-its-precise-location) · [4. Add the menu](#4-add-the-happy-hour-menu-one-card-per-drink) · [5. Publish](#5-publish-and-check) · [Editing later](#editing-a-bar-later) · [Tricky menus](#how-to-enter-tricky-menus) · [Spreadsheet method](#another-way-a-spreadsheet-for-lots-of-bars-at-once)
+
+---
+
+## 1. Collect the information at the bar
+
+Take a photo of the happy hour menu or chalkboard. It's the easiest way to get every name and price right. Then note:
+
+| What | Example | Tips |
+|---|---|---|
+| Bar name | The Lantern Room | As written on the sign. |
+| Precise location | Standing at the front door | You'll set this in the editor (step 3). |
+| Happy hour days and times | Mon–Fri, 4–7 PM; Sun–Thu, 10 PM–close | Some bars have two windows; note each one. |
+| Each drink on the happy hour menu | Miller Lite $3 (usually $6) | Name, happy hour price and the usual price if you can see it. |
+| Rules | "Bar seating only", "Drafts only" | Optional. |
+| Today's date | | The editor fills it in. |
+
+**The example used in this guide** (a made-up bar):
+
+> **The Lantern Room**, Logan Circle
+>
+> *Happy hour, Mon–Fri, 4–7 PM*
+> - Miller Lite: $3 (usually $6)
+> - All drafts: $5 (usually $8)
+> - House wine: $6 (usually $11)
+> - Old Fashioned: $8 (usually $14)
+> - Rail drinks: $5 (usually $9)
+>
+> *Late night, Sun–Thu, 10 PM to close*
+> - $2 off every drink
+
+---
+
+## 2. Connect the editor (once per device)
+
+Open the editor link. The first time on each phone or computer, it asks for a GitHub token. This is what lets the editor save to the repository.
+
+<img src="images/01-connect.png" width="320" alt="The editor's connect screen with a repository name and token field">
+
+1. Tap the **GitHub › New fine-grained token** link on that screen and sign in to GitHub.
+2. **Token name:** `Barhop editor`. **Expiration:** 90 days is fine. You'll repeat this when it expires.
+3. **Repository access:** choose **Only select repositories**, then pick **barhop-dc**.
+4. **Permissions › Repository permissions › Contents:** set to **Read and write**.
+5. Tap **Generate token**, copy it, paste it into the editor and tap **Connect**.
+
+Leave the repository as `Bengerschwer/barhop-dc`. Never paste a token into the repository, a chat or a spreadsheet; it stays in your browser only.
+
+**Teammates.** Each person uses their own GitHub account:
+1. The repository owner adds them under the repository's **Settings › Collaborators**, and they accept the email invitation.
+2. Fine-grained tokens only list repositories owned by your own account, so **barhop-dc won't appear for teammates**. Teammates make a **classic token** instead: go to https://github.com/settings/tokens/new, name it `Barhop editor`, tick only the **public_repo** box, click **Generate token** and paste it into the editor.
+
+---
+
+## 3. Add the bar and its precise location
+
+You'll see the list of bars. Tap **+ Add bar**.
+
+<img src="images/02-bar-list.png" width="320" alt="The bar list with an Add bar button">
+
+1. **Bar name:** type it exactly as on the sign.
+2. **Show to testers:** leave it on **Live** once you're confident in the details. Choose **Hidden** if you still need to check something. Hidden bars only appear in the team preview.
+3. **Location:** use whichever of these is easiest. Then zoom in on the map and check the pin is on the bar's front door. Drag the pin, or tap the map, to move it.
+
+   - **Standing at the bar?** Tap **Use my current location**. Allow location when asked. The message tells you how accurate it is (usually 5–20 m in the city), so check the pin and drag it to the door if needed.
+   - **Paste coordinates**, the most precise option from anywhere. Paste or type them in the Location box, then tap **Search**. Any of these formats works:
+     - `38.9097, -77.0316` (Google Maps)
+     - `38.90970° N, 77.03160° W` (Apple Maps)
+     - a full Google Maps link from a computer's address bar
+
+     To get coordinates for the front door:
+     - **Google Maps on a computer:** right-click the door. The first line of the menu is the coordinates; click it to copy them.
+     - **Google Maps on iPhone:** zoom all the way in, then touch and hold on the door. A "Dropped pin" appears with the coordinates at the top.
+     - **Apple Maps on iPhone:** zoom all the way in, then touch and hold on the door. Swipe up on the "Dropped Pin" card to see the coordinates.
+   - **Search an address** (or a bar's name). Pick the right result from the list. Bar names aren't always found; street addresses usually are.
+
+   Pasting coordinates or using your location also fills in **Street address** and **Neighborhood**. Correct them if they're off.
+
+<img src="images/03-location.png" width="320" alt="Location section with pasted coordinates, a pin on the map, and the address and neighborhood filled in">
+
+*In the real editor you'll see the street map under the pin.*
+
+4. **Website or Instagram:** optional. Testers get a button to open it.
+5. **Happy hours last checked:** set to today automatically. Testers see "Happy hours checked Dec 13, 2026". Tap **Today** whenever you re-confirm a bar.
+6. **Notes for testers:** optional. Use it for rules that cover the whole bar, like "Happy hour at the bar only".
+
+---
+
+## 4. Add the happy hour menu: one card per drink
+
+Each happy hour drink is its own card. A new bar starts with one card. Fill it in:
+
+<img src="images/04-first-deal.png" width="320" alt="A filled-in deal card: Miller Lite, $3, usually $6, Monday to Friday 4 to 7 PM, beer">
+
+| Field | What to enter | Example |
+|---|---|---|
+| Days | Tap each day, or **Weekdays**, **Weekends** or **Every day** | Mon–Fri |
+| Starts / Ends | Pick the times. **Ends** can be **Close** (counted as 2 AM) | 4 PM to 7 PM |
+| Drink type | Beer, Cocktails, Wine, Shots & spirits, or **All drinks**. This sets the emoji on the map and which filter the drink shows under | 🍺 Beer |
+| Specific drink | The name on the menu. Leave it blank if the deal covers the whole type, like "all drafts" | Miller Lite |
+| Happy hour price | `$3`, `$5.50`, `$2 off`, `50% off` or `half price` | $3 |
+| Usual price | Optional, a plain price. Testers see it crossed out next to the deal | $6 |
+| Note | Optional, for rules about this drink | Drafts only |
+
+Then tap **+ Add a deal** for the next drink. **The new card copies the days and times of the card above**, so for the rest of the 4–7 PM menu you only change the drink type, name and prices:
+
+| Card | Drink type | Specific drink | Happy hour price | Usual price | Note |
+|---|---|---|---|---|---|
+| 1 | Beer | Miller Lite | $3 | $6 | |
+| 2 | Beer | *(blank)* | $5 | $8 | All drafts |
+| 3 | Wine | House wine | $6 | $11 | |
+| 4 | Cocktails | Old Fashioned | $8 | $14 | |
+| 5 | Shots & spirits | Rail drinks | $5 | $9 | |
+
+For the **late-night window**, add one more card and change its days and times. Sun–Thu, 10 PM to Close, drink type **All drinks**, price `$2 off`:
+
+<img src="images/05-late-night-deal.png" width="320" alt="A deal card for all drinks, $2 off, Sunday to Thursday, 10 PM to close">
+
+The top of every card shows how it will read in the app, for example "Miller Lite · $3, Mon–Fri, 4 PM – 7 PM". If something is missing or can't be read, red text under the card says what to fix, and the bar shows **Needs info** in the list.
+
+Other buttons: **Copy** duplicates a card (handy for the same drink at another time), and **Remove** deletes one.
+
+---
+
+## 5. Publish and check
+
+Your changes are saved on your device as you type, but testers don't see them until you publish. The cream bar at the bottom shows how many bars you've changed. Tap **Publish to testers**.
+
+<img src="images/06-publish.png" width="320" alt="The publish bar at the bottom of the editor">
+
+- The button is greyed out while any bar still **Needs info**. Fix the red items first.
+- After publishing you'll see "Published. Testers see it in about a minute." GitHub checks the data and updates the app. **Watch the update** shows the progress; a green check means it's live.
+- Open the **team preview** to check the bar. Here's the example bar on a Tuesday at 5:30 PM:
+
+<img src="images/07-in-the-app.png" width="320" alt="The example bar in the app, showing happy hour on now until 7 PM with each drink and its price">
+
+You can add several bars and publish them all at once. If a teammate publishes at the same time, both sets of changes are kept.
+
+---
+
+## Editing a bar later
+
+- **Change prices or times:** open the editor, tap the bar, edit the cards, update **Happy hours last checked**, then publish.
+- **Hide a bar** (for example, while re-checking it): set **Show to testers** to **Hidden** and publish.
+- **Remove a bar:** tap **Remove bar** at the top of the bar, then publish.
+- **Changed your mind before publishing?** **Undo my changes** resets one bar; **Discard all changes** resets everything you haven't published.
+
+## How to enter tricky menus
+
+| On the menu | Enter it as |
+|---|---|
+| "$1 off all drafts" | Beer, drink blank, price `$1 off`, note `All drafts` |
+| "Half-price bottles of wine" | Wine, drink `Bottles`, price `half price` |
+| "$5 everything" | All drinks, price `$5` |
+| "$6 house wine or well drinks" | Two cards: Wine `House wine` $6, and Shots & spirits `Well drinks` $6 |
+| Different prices on different days | One card per price, each with its own days |
+| "Happy hour 4–7 and 10–close" | Separate cards for each window |
+| "Mondays all night" | Mon, starts when the bar opens, ends **Close** |
+| Food specials | Not shown in the app yet. Add them to the bar's **Notes for testers** |
+| A brand you can't classify | Pick the closest type: hard cider and seltzer under Beer, sake under Wine |
+
+---
+
+## Another way: a spreadsheet, for lots of bars at once
+
+If you've collected many bars, typing them into a spreadsheet can be faster. The data lives in two files: [`data/bars.csv`](../data/bars.csv) and [`data/happy_hours.csv`](../data/happy_hours.csv). The README has the [full column guide](../README.md#by-editing-the-csv-files).
+
+Here's the example bar as spreadsheet rows.
+
+**bars.csv** (one row per bar)
+
+```csv
+id,name,address,lat,lng,neighborhood,website,notes,status,last_checked
+the-lantern-room,The Lantern Room,P St NW,38.909700,-77.031600,Logan Circle,https://www.instagram.com/,Happy hour prices at the bar only.,live,2026-12-13
+```
+
+**happy_hours.csv** (one row per drink; `bar_id` matches the bar's `id`)
+
+```csv
+bar_id,days,start,end,category,drink,price,regular_price,notes
+the-lantern-room,Mon-Fri,4pm,7pm,beer,Miller Lite,$3,$6,
+the-lantern-room,Mon-Fri,4pm,7pm,beer,,$5,$8,All drafts
+the-lantern-room,Mon-Fri,4pm,7pm,wine,House wine,$6,$11,
+the-lantern-room,Mon-Fri,4pm,7pm,cocktail,Old Fashioned,$8,$14,
+the-lantern-room,Mon-Fri,4pm,7pm,spirit,Rail drinks,$5,$9,
+the-lantern-room,Sun-Thu,10pm,close,any,,$2 off,,Late night: every drink
+```
+
+Steps:
+1. On GitHub, open each file in `data/` and click the download button (**Download raw file**). Open both in Google Sheets or Excel, or import them in Google Sheets with **File › Import › Upload**.
+2. Add rows. Keep the header row and the column order. For the `id`, use lowercase letters, numbers and dashes, like `the-lantern-room`. Each bar needs a different id, and you shouldn't change an id once testers use it.
+3. Export each sheet as **CSV** (Google Sheets: **File › Download › Comma-separated values**), and name the files exactly `bars.csv` and `happy_hours.csv`.
+4. On GitHub, open the `data` folder and choose **Add file › Upload files**. Drag both files in and click **Commit changes**. This replaces the old ones.
+5. Open the **Actions** tab. A green check means the bars are live. A red ❌ means a row has a problem: click into the run to see the file, line number and what to fix. Until it's fixed, testers keep the last version that worked.
+
+Don't mix methods at the same moment: if someone uploads spreadsheets while another person has unpublished editor changes, publish those editor changes first.
