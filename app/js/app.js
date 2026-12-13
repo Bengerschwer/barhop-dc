@@ -73,9 +73,10 @@ const markers = new Map();
 function initMap() {
   map = L.map('map', { zoomControl: false, attributionControl: true }).setView(CONFIG.center, CONFIG.zoom);
   let failed = 0;
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19, subdomains: 'abcd',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  // OpenStreetMap's standard map, darkened in CSS (.leaflet-tile in app.css). No key needed.
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).on('tileerror', () => { if (++failed === 3) $('#map').classList.add('notiles'); })
     .on('tileload', () => { failed = 0; $('#map').classList.remove('notiles'); })
     .addTo(map);

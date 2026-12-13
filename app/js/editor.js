@@ -309,7 +309,7 @@ const probsHTML = h => hhProblems(h).map(m => `<li>${esc(m)}</li>`).join('');
 function initFormMap(x) {
   const lat = parseFloat(x.row.lat), lng = parseFloat(x.row.lng), has = isFinite(lat) && isFinite(lng);
   emap = L.map('emap').setView(has ? [lat, lng] : CONFIG.center, has ? 17 : 13);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(emap);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(emap);
   const place = (ll, pan) => {
     if (!emarker) {
       emarker = L.marker(ll, { draggable: true, icon: L.divIcon({ className: 'pw', html: '<div class="mk"></div>', iconSize: [22, 22], iconAnchor: [11, 26] }) }).addTo(emap);

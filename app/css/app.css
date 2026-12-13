@@ -17,6 +17,8 @@ svg .fill{fill:currentColor;stroke:none}
 #map.notiles{background:radial-gradient(circle at 50% 40%,#2a1924,#1a0f16 70%)}
 #map.notiles .leaflet-tile-pane{display:none}
 .leaflet-container{font:inherit;background:#1d1219}
+/* night look for the standard OpenStreetMap tiles */
+.leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.8) contrast(.95) saturate(.55)}
 .leaflet-control-attribution{background:rgba(23,13,19,.75)!important;color:var(--mut)!important;font-size:10px}
 .leaflet-control-attribution a{color:var(--mut)!important}
 .pw{background:none;border:0}

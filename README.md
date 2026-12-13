@@ -137,7 +137,7 @@ scripts/               validate.mjs (data check), build.mjs, serve.mjs (local pr
 
 ## Limits to know about
 
-- **Map tiles** come from CARTO's free basemaps (OpenStreetMap data), which is fine for a beta with friends. A public launch needs a tile provider account (CARTO, MapTiler, Stadia or Mapbox); change the URL in `app/js/app.js`.
+- **Map tiles** come from OpenStreetMap's own tile servers, which need no key and are fine for a beta with friends. Their [usage policy](https://operations.osmfoundation.org/policies/tiles/) asks heavier apps to use their own provider, so a public launch needs a tile provider account (for example CARTO, MapTiler, Stadia or Mapbox, which all require an API key); change the URL in `app/js/app.js` and `app/js/editor.js`.
 - **Address search** in the editor uses OpenStreetMap's free Nominatim service, which allows light use (one search per click is fine). It doesn't know every bar by name; the street address or a tap on the map always works.
 - **Everything in the repository is public**, including `data/`. Keep notes factual.
 - **Bar-side pricing** (bars changing their own prices live, flash deals) isn't part of this beta. The data is entered by the team. The next step for that would be bar accounts and a real database.
