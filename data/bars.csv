@@ -1,5 +1,2 @@
 id,name,address,lat,lng,neighborhood,website,notes,status,last_checked
-example-copper-tap,Example: The Copper Tap,14th St NW & U St NW,38.9170,-77.0320,U Street,,Sample bar so you can see how the app works. Delete before testers join.,hidden,2026-12-13
-example-juniper-lime,Example: Juniper & Lime,Connecticut Ave NW & Q St NW,38.9105,-77.0436,Dupont Circle,,Sample bar. Delete before testers join.,hidden,2026-12-13
-example-velvet-cellar,Example: Velvet Cellar,7th St NW & H St NW,38.8995,-77.0219,Chinatown,,Sample bar. Delete before testers join.,hidden,2026-12-13
 il-canale,il Canale,1065 31st St NW,38.904485,-77.061022,Georgetown,,,live,2026-12-13

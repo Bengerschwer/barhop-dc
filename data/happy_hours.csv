@@ -1,10 +1,2 @@
 bar_id,days,start,end,category,drink,price,regular_price,notes
-example-copper-tap,Mon-Fri,4pm,7pm,beer,Coors Light,$3,$6,
-example-copper-tap,Mon-Fri,4pm,7pm,beer,,$5,$8,All drafts
-example-copper-tap,Mon-Fri,4pm,7pm,spirit,Rail drinks,$5,$9,
-example-copper-tap,Fri-Sat,10pm,close,spirit,Fireball shot,$4,$7,Late-night shot special
-example-juniper-lime,Tue-Thu,5pm,7pm,cocktail,Mojito,$7,$14,
-example-juniper-lime,Daily,5pm,6:30pm,cocktail,,$2 off,,All house cocktails
-example-velvet-cellar,Daily,3pm,6pm,wine,House red or white,$6,$11,
-example-velvet-cellar,Mon,4pm,close,wine,Bottles,half price,,Bottles under $80
 il-canale,Mon-Fri,3pm,6pm,cocktail,Select Cocktails,7,15,
