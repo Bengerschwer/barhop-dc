@@ -34,11 +34,18 @@ const S = {
 
 /* ---------- GitHub API ---------- */
 async function gh(path, { method = 'GET', body, raw } = {}) {
-  const r = await fetch('https://api.github.com' + path, {
-    method, cache: 'no-store',
-    headers: { Authorization: 'Bearer ' + S.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+  let r;
+  try {
+    r = await fetch('https://api.github.com' + path, {
+      method, cache: 'no-store', signal: ctl.signal,
+      headers: { Authorization: 'Bearer ' + S.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (e) {
+    throw new Error(e.name === 'AbortError' ? "GitHub didn't answer within 20 seconds. Check your internet connection and try again."
+      : "Couldn't reach GitHub. Check your internet connection, and turn off any content blocker or VPN that blocks api.github.com.");
+  } finally { clearTimeout(timer); }
   if (!r.ok) {
     let msg = r.statusText; try { msg = (await r.json()).message || msg; } catch { }
     const e = new Error(`GitHub said: ${msg} (${r.status})`); e.status = r.status; throw e;
@@ -522,8 +529,11 @@ async function start() {
   try { await load(); }
   catch (e) {
     if (e.status === 401) { store.del('bh-ed-token'); S.token = ''; return renderSignin('Your saved token stopped working (it may have expired). Connect again.'); }
-    $('#root').innerHTML = `<div class="signin"><h2>Can't load the data</h2><p class="err">${esc(e.message)}</p><button class="btn" id="retryLoad">Try again</button></div>`;
+    $('#root').innerHTML = `<div class="signin"><h2>Can't load the data</h2><p class="err">${esc(e.message)}</p><button class="btn" id="retryLoad">Try again</button>
+      <p class="small">Repository: ${esc(S.repo)}. If this is wrong or your token changed, use Sign out (top right) and connect again.</p></div>`;
     $('#retryLoad').onclick = start;
+    $('#signout').hidden = false;
   }
 }
+clearTimeout(window.__bhBoot);
 start();

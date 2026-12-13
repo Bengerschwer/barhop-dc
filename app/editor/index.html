@@ -123,7 +123,25 @@ p.lead{color:var(--mut);margin:0 0 12px;font-size:15px}
   <button class="link" id="signout" hidden>Sign out</button>
 </header>
 
-<div id="root"><p class="small" style="padding:20px">Loading…</p></div>
+<div id="root"><p class="small" style="padding:20px" id="boot">Loading…</p></div>
+<script nomodule>document.getElementById('boot').textContent = 'This browser is too old to run the editor. Update your iPhone (Settings › General › Software Update) or use Chrome, Safari or Edge on a computer.';</script>
+<script>
+  // If the editor's code doesn't start, say why instead of showing "Loading…" forever.
+  (function () {
+    function show(msg) { var b = document.getElementById('boot'); if (b) b.innerHTML = msg; }
+    var addr = 'https://' + location.host + location.pathname;
+    window.__bhBoot = setTimeout(function () {
+      show('<b>The editor didn\u2019t start.</b><br>1. Check the address is <b>' + addr.replace(/[<>&"]/g, '') + '</b> and refresh.<br>' +
+        '2. On iPhone, use Safari or Chrome, and turn off content blockers for this site.<br>' +
+        '3. Still stuck? Close all tabs of this site and open it again.');
+    }, 12000);
+    window.addEventListener('error', function (e) {
+      if (!document.getElementById('boot')) return;
+      var what = e.message || (e.target && (e.target.src || e.target.href)) || 'unknown problem';
+      show('<b>The editor couldn\u2019t start:</b> ' + String(what).replace(/[<>&"]/g, '') + '<br>Refresh the page. If it keeps happening, send this message to whoever set up Barhop.');
+    }, true);
+  })();
+</script>
 
 <div class="pub" id="pub" hidden>
   <p id="pubMsg"></p>
