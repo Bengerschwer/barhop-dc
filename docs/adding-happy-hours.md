@@ -46,11 +46,10 @@ Open the editor link. The first time on each phone or computer, it asks for a Gi
 
 <img src="images/01-connect.png" width="320" alt="The editor's connect screen with a repository name and token field">
 
-1. Tap the **GitHub › New fine-grained token** link on that screen and sign in to GitHub.
-2. **Token name:** `Barhop editor`. **Expiration:** 90 days is fine. You'll repeat this when it expires.
-3. **Repository access:** choose **Only select repositories**, then pick **barhop-dc**.
-4. **Permissions › Repository permissions › Contents:** set to **Read and write**.
-5. Tap **Generate token**, copy it, paste it into the editor and tap **Connect**.
+1. Open **[this pre-filled GitHub token page](https://github.com/settings/personal-access-tokens/new?name=Barhop+editor&description=Lets+the+Barhop+data+editor+publish+happy+hours&expires_in=90&contents=write&target_name=Bengerschwer)** and sign in. (The editor's connect screen has the same link.) The token name, a 90-day expiry and **Contents: Read and write** are already filled in. You'll repeat this when the token expires.
+2. **Repository access:** choose **Only select repositories**, then pick **barhop-dc** in the **Select repositories** list.
+3. Scroll to **Permissions** and check that **Contents** shows **Read and write**. GitHub adds **Metadata: Read-only** by itself. The repository permissions only appear once a repository access option other than public repositories is chosen, so do step 2 first.
+4. Tap **Generate token**, copy it, paste it into the editor and tap **Connect**.
 
 Leave the repository as `Bengerschwer/barhop-dc`. Never paste a token into the repository, a chat or a spreadsheet; it stays in your browser only.
 

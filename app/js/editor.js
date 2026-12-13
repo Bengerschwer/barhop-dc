@@ -153,6 +153,11 @@ let tt = 0;
 function toast(msg, ms = 4000) { const el = $('#toast'); el.innerHTML = msg; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => { el.hidden = true; }, ms); }
 
 /* ---------- sign in ---------- */
+// GitHub pre-fills the token form from these URL parameters (name, expiry and Contents: Read and write).
+function tokenURL() {
+  const owner = (S.repo || '').split('/')[0];
+  return 'https://github.com/settings/personal-access-tokens/new?name=Barhop+editor&description=Lets+the+Barhop+data+editor+publish+happy+hours&expires_in=90&contents=write' + (owner ? '&target_name=' + encodeURIComponent(owner) : '');
+}
 function renderSignin(error = '') {
   $('#signout').hidden = true;
   $('#repoLabel').textContent = '';
@@ -160,9 +165,9 @@ function renderSignin(error = '') {
     <h2>Connect the editor to GitHub</h2>
     <p class="small" style="font-size:15px">Edits are saved to the repository's <b>data</b> folder. You need a GitHub token that can write to it. You only do this once on each device.</p>
     <ol>
-      <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub › New fine-grained token</a>.</li>
-      <li>Name it <b>Barhop editor</b>. Under <b>Repository access</b> pick <b>Only select repositories</b> and choose this repository.</li>
-      <li>Under <b>Permissions › Repository permissions</b>, set <b>Contents</b> to <b>Read and write</b>.</li>
+      <li>Open <a href="${esc(tokenURL())}" target="_blank" rel="noopener">this pre-filled GitHub token page</a> and sign in. The name, expiry and <b>Contents: Read and write</b> are already filled in.</li>
+      <li>Under <b>Repository access</b>, choose <b>Only select repositories</b>, then pick this repository in the <b>Select repositories</b> list.</li>
+      <li>Scroll to <b>Permissions</b> and check that <b>Contents</b> shows <b>Read and write</b>. GitHub adds <b>Metadata: Read-only</b> by itself.</li>
       <li>Click <b>Generate token</b>, copy it and paste it below.</li>
     </ol>
     <p class="small" style="font-size:15px">Not the repository's owner? Ask the owner to add you as a collaborator, then make a <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">classic token</a> instead with only the <b>public_repo</b> box ticked. Fine-grained tokens don't list repositories owned by other people.</p>
