@@ -2,8 +2,8 @@ bar_id,days,start,end,category,drink,price,regular_price,notes
 il-canale,Mon-Fri,3pm,6pm,cocktail,Select Cocktails,7,15,
 il-canale,Mon-Fri,3pm,6pm,wine,Select Wines,5,13,
 il-canale,Mon-Fri,3pm,6pm,beer,Select Beer,5,9,"Peroni, Heineken, Blue Moon, Dogfish IPA"
-the-tombs,Mon-Fri,3pm,6pm,beer,Busch Light Pitchers,12,18.49,
-the-tombs,Mon-Fri,3pm,6pm,beer,Tombs Ale Pitchers,15,22.49,
+the-tombs,Mon-Fri,3pm,6pm,beer,Busch Light Pitchers,2.40,3.75,Pitchers are $12 and hold 5 12 oz. drinks.
+the-tombs,Mon-Fri,3pm,6pm,beer,Tombs Ale Pitchers,3,4.50,Pitchers are $15 and hold 5 12 oz. drinks.
 the-tombs,Mon-Fri,3pm,6pm,cocktail,Rail Drinks,6,15,
 the-tombs,Mon-Fri,3pm,6pm,spirit,Green Tea Shots,6,12,
 sushseria,Tue-Sun,4pm,7pm,cocktail,Select Cocktails,10,20,"Umami, Lit Chi, Pisco Sour"
