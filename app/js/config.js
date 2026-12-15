@@ -8,4 +8,12 @@ export const CONFIG = {
   // Leave empty to detect it from the site address (https://owner.github.io/name/).
   repo: '',
   branch: 'main',
+  // Live vibe reports from testers (crowd, cover, line, music), stored in a free Supabase project.
+  // Setup: docs/vibe-reports.md. Both values are public by design; never put the secret key here.
+  // Leave them empty to hide the feature.
+  vibe: {
+    url: '',       // Project URL, like https://abcdefghijklmnop.supabase.co
+    key: '',       // publishable key, like sb_publishable_...
+    radiusM: 200,  // testers must be this close to a bar (in meters) to report it; 0 turns the check off
+  },
 };

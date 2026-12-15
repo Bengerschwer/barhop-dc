@@ -3,6 +3,7 @@ import {
   CATS, FILTER_CATS, DAYS, DAY_NAMES, buildModel, pick, nextHH, effPrice, isOn, laterToday, byPrice, daysLabel, timeLabel, money,
   usualPrices, isOpen, openWindow, nextOpen, hoursByDay,
 } from './data.js';
+import { vibeOn, fetchVibes, sendVibe, myPoints, crowdBadge, crowdLabel, lineLabel, GENRES, LINES, POINTS_PER_REPORT } from './vibe.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,6 +18,7 @@ const MAX_MIN = 2, MAX_ANY = 21;
 const S = {
   bars: [], cats: store.get('bh-cats', null), hhOnly: store.get('bh-hhonly', false) === true, max: store.get('bh-max', null),
   sort: 'price', sel: null, when: null, me: null, version: null, loaded: false, firstFit: true,
+  vibes: new Map(), points: store.get('bh-points', 0), // live vibe reports by bar id, and this phone's points
 };
 // Drink filter: the chosen drink types, [] = all drinks. Before multi-select it was one type in 'bh-filter'.
 if (S.cats == null) S.cats = [store.get('bh-filter', 'all')];
@@ -41,12 +43,13 @@ const whenLabel = t => {
 };
 
 /* ---------- distance ---------- */
-function miles(b) {
-  if (!S.me) return null;
-  const R = 3958.8, r = x => x * Math.PI / 180, dLa = r(b.lat - S.me[0]), dLo = r(b.lng - S.me[1]);
-  const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(S.me[0])) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
+// Meters between two [lat, lng] points.
+function distM(p, q) {
+  const r = x => x * Math.PI / 180, dLa = r(q[0] - p[0]), dLo = r(q[1] - p[1]);
+  const a = Math.sin(dLa / 2) ** 2 + Math.cos(r(p[0])) * Math.cos(r(q[0])) * Math.sin(dLo / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(a));
 }
+const miles = b => S.me ? distM(S.me, [b.lat, b.lng]) / 1609.34 : null;
 const distLabel = b => { const m = miles(b); return m == null ? '' : m < 0.1 ? 'nearby' : m.toFixed(1) + ' mi'; };
 
 /* ---------- data loading (fresh on open, on return to the app, and every minute) ---------- */
@@ -98,18 +101,22 @@ function initMap() {
   map.on('click', () => { if (S.sel) { S.sel = null; render(); } });
 }
 // Pin styles: coral = happy hour on now, cream = usual price, outlined = happy hour later today,
-// small dot = nothing to show (fainter when the bar is closed).
-function pinHTML(o, sel, closed) {
+// small dot = nothing to show (fainter when the bar is closed). badge = ❗ or 💤 from the crowd reports.
+function pinHTML(o, sel, closed, badge) {
   if (!o) return `<div class="pin off${closed ? ' closed' : ''}${sel ? ' sel' : ''}"></div>`;
-  return `<div class="pin ${o.state}${sel ? ' sel' : ''}"><span>${CATS[o.item.cat].emoji}</span>${esc(o.short)}</div>`;
+  const vb = badge ? `<b class="vb" role="img" aria-label="${badge.label}">${badge.emoji}</b>` : '';
+  return `<div class="pin ${o.state}${sel ? ' sel' : ''}"><span>${CATS[o.item.cat].emoji}</span>${esc(o.short)}${vb}</div>`;
 }
+// Vibe reports are live, so they only show for "Now" (not when planning ahead) and while the bar is open.
+const liveVibe = (b, t) => vibeOn() && !S.when && isOpen(b, t) !== false ? S.vibes.get(b.id) || null : null;
+const badgeFor = (b, t) => { const v = liveVibe(b, t); return v ? crowdBadge(v.crowd) : null; };
 function renderPins() {
   const t = nowT(), seen = new Set();
   for (const b of S.bars) {
     const hl = pick(b, t, opts()), sel = S.sel === b.id;
     if (!hl && !sel && filtering()) continue;
     seen.add(b.id);
-    const icon = L.divIcon({ className: 'pw', html: pinHTML(hl, sel, isOpen(b, t) === false), iconSize: hl ? [96, 46] : [20, 22], iconAnchor: hl ? [48, 46] : [10, 22] });
+    const icon = L.divIcon({ className: 'pw', html: pinHTML(hl, sel, isOpen(b, t) === false, badgeFor(b, t)), iconSize: hl ? [96, 46] : [20, 22], iconAnchor: hl ? [48, 46] : [10, 22] });
     let m = markers.get(b.id);
     if (!m) {
       m = L.marker([b.lat, b.lng], { icon, title: b.name, keyboard: true }).addTo(map);
@@ -166,13 +173,14 @@ function renderList() {
   const usual = rows.filter(r => r.o.state === 'usual').sort(sortFn);
   const later = rows.filter(r => r.o.state === 'later').sort((a, c) => a.o.item.start - c.o.item.start || sortFn(a, c));
   const card = ({ b, o }) => {
+    const bd = badgeFor(b, t);
     const it = o.item, next = o.state === 'usual' && nextHH(b, t, S.cats), w = o.state === 'usual' && openWindow(b, t);
     const sub = o.state === 'now' ? `<em>Happy hour until ${esc(it.endLabel)}</em>`
       : o.state === 'later' ? `<em class="c">Happy hour from ${esc(it.startLabel)}</em>`
       : `<em class="m">Usual price${next ? ` · happy hour from ${esc(next.startLabel)}` : w && w.start !== w.end ? ` · open until ${esc(timeLabel(w.end))}` : ''}</em>`;
     return `<li><button class="card" data-bar="${esc(b.id)}">
     <span class="em">${CATS[it.cat].emoji}</span>
-    <span><b>${esc(title(it))}</b><small>${esc(b.name)}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}${S.me ? ' · ' + distLabel(b) : ''}</small>${sub}</span>
+    <span><b>${esc(title(it))}</b><small>${esc(b.name)}${bd ? ` <span role="img" aria-label="${bd.label}" title="${bd.label}">${bd.emoji}</span>` : ''}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}${S.me ? ' · ' + distLabel(b) : ''}</small>${sub}</span>
     <span class="pr">${o.type === 'hh' ? hhPrice(it) : esc(money(it.price))}</span></button></li>`;
   };
   const head = now.length ? `${now.length} happy hour${now.length === 1 ? '' : 's'} on now` : `No happy hours on ${S.when ? 'then' : 'right now'}`;
@@ -187,7 +195,31 @@ function renderList() {
     ${usual.length ? `<div class="grp">Usual prices</div><ul class="list">${usual.map(card).join('')}</ul>` : ''}
     ${later.length ? `<div class="grp">Happy hour later today</div><ul class="list">${later.map(card).join('')}</ul>` : ''}
     ${!rows.length ? `<div class="empty">${empty}</div>` : ''}
-    <p class="note">${S.bars.length} bars in the beta. Prices can change; check with the bar.</p>`;
+    <p class="note">${S.bars.length} bars in the beta. Prices can change; check with the bar.${vibeOn() && S.points ? ` You have ${S.points} points for sharing the vibe.` : ''}</p>`;
+}
+
+// "just now", "12 min ago", "2 h ago"
+function ago(ts) {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(ts)) / 60000));
+  return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ago';
+}
+// The vibe on a bar's page: crowd, cover, line and music from recent tester reports, and a button to add one.
+function vibeHTML(b, t) {
+  if (!vibeOn() || S.when || isOpen(b, t) === false) return '';
+  const v = S.vibes.get(b.id), rows = [];
+  if (v && v.crowd != null) {
+    const n = Math.round(v.crowd), bd = crowdBadge(n);
+    rows.push(['Crowd', `<span class="meter" style="--n:${n}" aria-hidden="true"><i></i></span><b>${n}/10</b> ${esc(crowdLabel(n))}${bd ? ' ' + bd.emoji : ''}`,
+      `${v.crowdReports} report${v.crowdReports === 1 ? '' : 's'}`]);
+  }
+  if (v && v.cover != null) rows.push(['Cover', v.cover === 0 ? 'No cover' : `<b>${esc(money(v.cover / 100))}</b> cover`, ago(v.coverAt)]);
+  if (v && v.line != null) rows.push(['Line', v.line === 0 ? 'No line' : `<b>${esc(lineLabel(v.line))}</b> wait`, ago(v.lineAt)]);
+  const music = v ? [v.genre && esc(GENRES[v.genre]), ...v.songs.map(x => '“' + esc(x) + '”')].filter(Boolean) : [];
+  if (music.length) rows.push(['Music', music.join(' · '), '']);
+  return `<div class="vibe"><h3>The vibe right now</h3>
+    ${rows.length ? rows.map(([k, val, when]) => `<div class="vr"><span>${k}</span><span>${val}</span><small>${esc(when)}</small></div>`).join('') : '<p class="meta">No one has shared the vibe here in the last 90 minutes.</p>'}
+    <button class="btn" data-vibe="${esc(b.id)}">${rows.length ? 'Share the vibe' : 'Be the first to share the vibe'} · +${POINTS_PER_REPORT} points</button>
+    <p class="note">From testers at the bar${v ? `, last one ${esc(ago(v.last))}` : ''}.${S.points ? ` You have ${S.points} points.` : ''}</p></div>`;
 }
 
 function renderDetail(b) {
@@ -213,6 +245,7 @@ function renderDetail(b) {
     <div class="acts"><a class="btn" href="${esc(dirs)}" target="_blank" rel="noopener">Directions</a>
       <a class="btn alt" href="${esc(reviews)}" target="_blank" rel="noopener">Reviews</a>
       ${site ? `<a class="btn alt" href="${esc(site)}" target="_blank" rel="noopener">Website</a>` : ''}</div>
+    ${vibeHTML(b, t)}
     ${on.length ? `<h3><span class="tag hot">On now</span> until ${esc(on[0].endLabel)}</h3>${on.map(row).join('')}` : ''}
     ${later.length ? `<h3>Happy hour later today, from ${esc(later[0].startLabel)}</h3>${later.map(row).join('')}` : ''}
     ${usual.length ? `<h3>Usual prices</h3>${usual.map(urow).join('')}` : ''}
@@ -277,6 +310,7 @@ $('#sheetBody').addEventListener('click', e => {
   else if ('hideinstall' in c.dataset) { store.set('bh-install-done', true); render(); }
   else if ('openwhen' in c.dataset) openWhen();
   else if ('anyprice' in c.dataset) setMax(null);
+  else if (c.dataset.vibe) openVibe(c.dataset.vibe);
   else if (c.id === 'retry') refresh();
 });
 const sheet = $('#sheet');
@@ -331,7 +365,99 @@ $('#whenApply').addEventListener('click', () => {
 });
 $('#whenNow').addEventListener('click', () => { S.when = null; closeWhen(); render(); });
 $('#whenDlg').addEventListener('click', e => { if (e.target.id === 'whenDlg') closeWhen(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#whenDlg').hidden) closeWhen(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('#vibeDlg').hidden) closeVibe(); else if (!$('#whenDlg').hidden) closeWhen();
+});
+
+/* ---------- vibe reports ---------- */
+async function loadVibes() {
+  if (!vibeOn() || document.hidden) return;
+  try { S.vibes = await fetchVibes(); if (S.loaded) render(); }
+  catch (e) { console.warn('Vibe reports unavailable:', e.message); } // keep the last ones we had
+}
+const here = () => new Promise((ok, fail) => navigator.geolocation
+  ? navigator.geolocation.getCurrentPosition(ok, fail, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }) // a fresh fix: someone who just walked in shouldn't get the one from down the street
+  : fail(new Error('no location')));
+// The report form. vf holds the answers; null means not answered.
+let vf = null, vfFrom = null;
+async function openVibe(id) {
+  const b = S.bars.find(x => x.id === id); if (!b) return;
+  vfFrom = document.activeElement;
+  // Reports are only for people at the bar, so points can't be earned from the couch. The team preview skips the check.
+  const radius = CONFIG.vibe.radiusM ?? 200;
+  if (radius > 0 && !PREVIEW) {
+    toast("Checking that you're at the bar…");
+    let pos;
+    try { pos = await here(); }
+    catch { return toast("Turn on location to share the vibe. It only checks that you're at the bar, and stays on your phone."); }
+    const d = distM([pos.coords.latitude, pos.coords.longitude], [b.lat, b.lng]);
+    if (d > radius + Math.min(pos.coords.accuracy || 0, 100)) {
+      return toast(`Share the vibe when you're at ${b.name}. You're ${d < 400 ? 'a block or two' : 'about ' + (d / 1609.34).toFixed(1) + ' mi'} away.`);
+    }
+    $('#toast').hidden = true;
+  }
+  vf = { bar: b.id, crowd: null, cover: null, line: null, genre: null };
+  $('#vibeBar').textContent = b.name;
+  $('#crowd').value = 5; $('#coverIn').value = ''; $('#songIn').value = '';
+  $('#lineOpts').innerHTML = LINES.map(([m, l]) => `<button data-line="${m}" aria-pressed="false">${l}</button>`).join('');
+  $('#genreOpts').innerHTML = Object.entries(GENRES).map(([k, l]) => `<button data-genre="${k}" aria-pressed="false">${esc(l)}</button>`).join('');
+  renderVibeForm();
+  $('#vibeDlg').hidden = false;
+  $('#crowd').focus();
+  myPoints().then(p => { S.points = +p || 0; store.set('bh-points', S.points); renderVibeForm(); }).catch(() => { });
+}
+function renderVibeForm() {
+  const c = vf.crowd;
+  $('#crowd').classList.toggle('unset', c == null);
+  $('#crowdLabel').textContent = c == null ? 'Slide to choose' : `${c} · ${crowdLabel(c)}${crowdBadge(c) ? ' ' + crowdBadge(c).emoji : ''}`;
+  $('#crowd').setAttribute('aria-valuetext', c == null ? 'Not chosen' : `${c} out of 10, ${crowdLabel(c)}`);
+  $('#coverOpts').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.cover === '0' ? vf.cover === 0 : vf.cover === 'paid'));
+  $('#coverAmt').hidden = vf.cover !== 'paid';
+  $('#lineOpts').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.line === vf.line));
+  $('#genreOpts').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.genre === vf.genre));
+  $('#vibePts').textContent = `You get ${POINTS_PER_REPORT} points for sharing.${S.points ? ` You have ${S.points}.` : ''}`;
+  $('#vibeSend').textContent = `Send · +${POINTS_PER_REPORT} points`;
+  $('#vibeSend').disabled = c == null;
+  $('#vibeErr').hidden = true;
+}
+function closeVibe() { $('#vibeDlg').hidden = true; vf = null; vfFrom?.focus?.(); }
+$('#crowd').addEventListener('input', e => { vf.crowd = +e.target.value; renderVibeForm(); });
+$('#vibeDlg').addEventListener('click', e => {
+  if (e.target.id === 'vibeDlg' || e.target.id === 'vibeCancel') return closeVibe();
+  const c = e.target.closest('button'); if (!c || !vf) return;
+  // tapping a chosen answer again clears it
+  if (c.dataset.cover) { const v = c.dataset.cover === '0' ? 0 : 'paid'; vf.cover = vf.cover === v ? null : v; renderVibeForm(); if (vf.cover === 'paid') $('#coverIn').focus(); }
+  else if (c.dataset.line) { const v = +c.dataset.line; vf.line = vf.line === v ? null : v; renderVibeForm(); }
+  else if (c.dataset.genre) { const v = c.dataset.genre; vf.genre = vf.genre === v ? null : v; renderVibeForm(); }
+  else if (c.id === 'vibeSend') submitVibe();
+});
+async function submitVibe() {
+  const err = m => { $('#vibeErr').textContent = m; $('#vibeErr').hidden = false; };
+  let cover = vf.cover;
+  if (cover === 'paid') {
+    const m = $('#coverIn').value.trim().match(/^\$?\s*(\d{1,3}(?:\.\d{1,2})?)$/);
+    if (!m || +m[1] > 200) return err('Enter the cover price, like $10.');
+    cover = Math.round(+m[1] * 100);
+  }
+  const song = $('#songIn').value.trim().replace(/\s+/g, ' ');
+  if (/https?:|www\./i.test(song)) return err('Just the song or artist name, please: no links.');
+  const btn = $('#vibeSend'); btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const r = await sendVibe({ bar: vf.bar, crowd: vf.crowd, cover, line: vf.line, genre: vf.genre, song: song || null });
+    if (!r.ok) {
+      renderVibeForm();
+      return err(r.error === 'too_soon' ? "You shared the vibe here less than 20 minutes ago. Try again a bit later."
+        : "You've shared a lot of reports this hour. Try again later.");
+    }
+    S.points = r.points; store.set('bh-points', r.points);
+    closeVibe();
+    toast(`Thanks! +${r.earned} points · ${r.points} total`);
+    await loadVibes();
+  } catch {
+    renderVibeForm(); err("Couldn't send your report. Check your connection and try again.");
+  }
+}
 
 let tt = 0;
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => { el.hidden = true; }, 3500); }
@@ -339,7 +465,8 @@ function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = 
 /* ---------- start ---------- */
 initMap();
 refresh();
-setInterval(() => { if (!document.hidden) { refresh(); if (!S.when) render(); } }, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); render(); } });
+loadVibes();
+setInterval(() => { if (!document.hidden) { refresh(); loadVibes(); if (!S.when) render(); } }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); loadVibes(); render(); } });
 try { navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(true); }).catch(() => { }); } catch { }
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });

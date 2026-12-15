@@ -29,6 +29,9 @@ svg .fill{fill:currentColor;stroke:none}
 .pin.later{background:var(--pan2);color:var(--ink);border:2px solid var(--hot);padding:1px 7px 1px 3px}.pin.later::after{border-top-color:var(--hot)}
 .pin.off{width:14px;height:14px;padding:0;background:#6d5563;border:2px solid #a8909c;bottom:4px}.pin.off::after{display:none}
 .pin.off.closed{width:12px;height:12px;background:#3d2a35;border-color:#6d5563}
+/* crowd badge on a pin, like a message reaction: ❗ packed, 💤 quiet */
+.pin .vb{position:absolute;top:-17px;right:-18px;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid var(--bg);display:grid;place-items:center;font-size:13px;line-height:1;box-shadow:0 2px 6px #0009}
+.pin .vb::after{content:"";position:absolute;left:-3px;bottom:-3px;width:6px;height:6px;border-radius:50%;background:#fff;border:2px solid var(--bg)}
 .pin.sel{transform:translateX(-50%) scale(1.2);outline:3px solid #fff;outline-offset:1px;opacity:1}
 .me{width:18px;height:18px;border-radius:50%;background:#4ea1ff;border:3px solid #fff;box-shadow:0 0 0 7px #4ea1ff40}
 
@@ -132,6 +135,33 @@ svg .fill{fill:currentColor;stroke:none}
 .field{display:flex;flex-direction:column;gap:6px;color:var(--mut);font-size:14px}
 select{background:var(--pan2);border:1px solid var(--line);border-radius:12px;min-height:46px;padding:0 12px;font-size:16px;color:var(--ink)}
 .dlgacts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+
+/* the vibe on a bar's page, and the report form */
+.vibe{margin-top:16px;background:var(--pan2);border:1px solid var(--line);border-radius:16px;padding:2px 14px 12px}
+.vibe h3{margin-top:12px}
+.vr{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.vr>span:first-child{color:var(--mut);font-size:14px;font-weight:650}
+.vr small{color:var(--mut);font-size:13px;white-space:nowrap}
+.meter{display:inline-block;width:52px;height:8px;border-radius:4px;background:#ffffff1f;overflow:hidden;margin-right:8px;vertical-align:1px}
+.meter i{display:block;height:100%;width:calc(var(--n) * 10%);background:var(--hot)}
+.vibe .btn{width:100%;margin-top:12px}
+.vibe .note{margin-top:8px;font-size:13px}
+.dlgcard.vf{max-height:92svh;overflow-y:auto;gap:10px}
+.vf .small{color:var(--mut);font-size:14px;margin:4px 0 0}
+.vf .q{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;margin-top:6px}
+.vf .q b{color:var(--hot2);font-size:15px}
+.vf .opt{color:var(--mut);font-weight:500;font-size:13px}
+.vf .daychips{gap:6px}.vf .daychips button{min-height:38px;padding:0 12px;font-size:15px}
+.vf input[type=text]{background:var(--pan2);border:1px solid var(--line);border-radius:12px;min-height:46px;padding:0 12px;font-size:16px;color:var(--ink)}
+.crowd{width:100%;height:30px;background:none;-webkit-appearance:none;appearance:none}
+.crowd::-webkit-slider-runnable-track{height:6px;border-radius:4px;background:linear-gradient(90deg,#6d8cff,#ffd36b,var(--hot))}
+.crowd::-moz-range-track{height:6px;border-radius:4px;background:linear-gradient(90deg,#6d8cff,#ffd36b,var(--hot))}
+.crowd::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:var(--cream);border:0;box-shadow:0 1px 6px #000b}
+.crowd::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--cream);border:0;box-shadow:0 1px 6px #000b}
+.crowd.unset::-webkit-slider-thumb{background:var(--pan2);box-shadow:0 0 0 2px var(--cream)}
+.crowd.unset::-moz-range-thumb{background:var(--pan2);box-shadow:0 0 0 2px var(--cream)}
+.ends{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:-6px}
+.vf .err{color:var(--hot2);font-weight:650;margin:0}
 
 #toast{position:fixed;z-index:1100;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%);background:var(--cream);color:#1a0a10;border-radius:14px;padding:10px 16px;font-weight:650;box-shadow:0 8px 30px #000b;max-width:calc(100% - 32px)}
 

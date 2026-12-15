@@ -11,6 +11,8 @@ Bars with opening hours only show prices while they're open.
 
 At the top of the map, testers pick one or more drink types (beer, cocktails, wine, seltzer, shots and spirits, non-alcoholic); tapping a type turns it on or off, and **All drinks** clears them. They can also switch on **Happy hours only**, or slide the **price** down to see only drinks under, say, $8.
 
+Testers at a bar can also **share the vibe**: how crowded it is (1–10), the cover, the line and the music, for 10 points a report. A **❗** on a pin means the bar is packed (8 or more); **💤** means it's quiet (3 or less). The details are on the bar's page. This needs a free Supabase database; see [docs/vibe-reports.md](docs/vibe-reports.md).
+
 Testers open one link and add the app to their iPhone Home Screen. When the team adds or changes a price, testers see it within a minute or two, with no app update.
 
 - **The app** (for testers): `https://<your-github-name>.github.io/barhop-dc/`
@@ -31,7 +33,7 @@ GitHub Actions: checks the data ──► builds the site ──► GitHub Pages
                                          when the app opens and every minute
 ```
 
-There is no server or database. The prices live in two CSV files in this repository, so every change is saved in the history and can be undone.
+The prices need no server or database: they live in two CSV files in this repository, so every change is saved in the history and can be undone. The one exception is vibe reports from testers, which are stored in a small Supabase database (`supabase/vibe.sql`), because testers can't write to the repository.
 
 ## One-time setup
 
@@ -164,10 +166,12 @@ app/                   the website (copied to GitHub Pages as-is)
   js/data.js           CSV, day, time, price and category rules, and which price a pin shows; shared by app, editor and checks
   js/app.js            map, filters, list, bar details, "when are you going" picker
   js/editor.js         editor and publish-to-GitHub logic
-  js/config.js         city, time zone, map center, repository
+  js/vibe.js           vibe reports: talks to the Supabase database
+  js/config.js         city, time zone, map center, repository, vibe report database
   sw.js, manifest.webmanifest, icons/   Home Screen app and offline support
   vendor/leaflet/      map library (Leaflet 1.9.4, BSD-2-Clause)
 data/                  bars and drink prices (edit these)
+supabase/vibe.sql      the vibe reports database: table, rules and functions (run once in Supabase)
 scripts/               validate.mjs (data check), build.mjs, serve.mjs (local preview)
 .github/workflows/     publish.yml (check + deploy on push), check.yml (check pull requests)
 ```
@@ -177,4 +181,5 @@ scripts/               validate.mjs (data check), build.mjs, serve.mjs (local pr
 - **Map tiles** come from OpenStreetMap's own tile servers, which need no key and are fine for a beta with friends. Their [usage policy](https://operations.osmfoundation.org/policies/tiles/) asks heavier apps to use their own provider, so a public launch needs a tile provider account (for example CARTO, MapTiler, Stadia or Mapbox, which all require an API key); change the URL in `app/js/app.js` and `app/js/editor.js`.
 - **Address search** in the editor uses OpenStreetMap's free Nominatim service, which allows light use (one search per click is fine). It doesn't know every bar by name; the street address or a tap on the map always works.
 - **Everything in the repository is public**, including `data/`. Keep notes factual.
+- **Vibe reports** are tied to a phone, not a person, and the "at the bar" check runs in the app. That's fine for friends, but a public launch with real rewards needs accounts. See [docs/vibe-reports.md](docs/vibe-reports.md#limits-of-this-beta-version).
 - **Bar-side pricing** (bars changing their own prices live, flash deals) isn't part of this beta. The data is entered by the team. The next step for that would be bar accounts and a real database.

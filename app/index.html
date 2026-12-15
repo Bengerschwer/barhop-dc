@@ -58,6 +58,29 @@
   </div>
 </div>
 
+<div class="dlg" id="vibeDlg" role="dialog" aria-modal="true" aria-labelledby="vibeTitle" hidden>
+  <div class="dlgcard vf">
+    <div><h2 id="vibeTitle">What's it like at <span id="vibeBar"></span>?</h2>
+      <p class="small" id="vibePts"></p></div>
+    <div class="q"><label for="crowd">How crowded is it?</label> <b id="crowdLabel">Slide to choose</b></div>
+    <input type="range" id="crowd" class="crowd" min="1" max="10" step="1" value="5" aria-describedby="crowdLabel">
+    <div class="ends" aria-hidden="true"><span>1 · Empty</span><span>10 · Packed</span></div>
+    <div class="q">Cover <span class="opt">optional</span></div>
+    <div class="daychips" id="coverOpts" role="group" aria-label="Cover"><button data-cover="0" aria-pressed="false">No cover</button><button data-cover="paid" aria-pressed="false">There's a cover</button></div>
+    <label class="field" id="coverAmt" hidden>Cover price<input type="text" id="coverIn" inputmode="decimal" placeholder="$10" autocomplete="off"></label>
+    <div class="q">Line to get in <span class="opt">optional</span></div>
+    <div class="daychips" id="lineOpts" role="group" aria-label="Line to get in"></div>
+    <div class="q">Music <span class="opt">optional</span></div>
+    <div class="daychips" id="genreOpts" role="group" aria-label="Music"></div>
+    <label class="field">Song playing (optional)<input type="text" id="songIn" maxlength="80" placeholder="Song or artist" autocomplete="off"></label>
+    <p class="err" id="vibeErr" hidden></p>
+    <div class="dlgacts">
+      <button class="btn alt" id="vibeCancel">Cancel</button>
+      <button class="btn" id="vibeSend" disabled>Send</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" role="status" hidden></div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
