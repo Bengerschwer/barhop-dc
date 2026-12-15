@@ -1,5 +1,8 @@
 import { CONFIG } from './config.js';
-import { CATS, FILTER_CATS, DAYS, DAY_NAMES, buildModel, pick, nextHH, effPrice, isOn, laterToday, byPrice, daysLabel, timeLabel, money } from './data.js';
+import {
+  CATS, FILTER_CATS, DAYS, DAY_NAMES, buildModel, pick, nextHH, effPrice, isOn, laterToday, byPrice, daysLabel, timeLabel, money,
+  regulars, isOpen, openWindow, nextOpen, hoursByDay,
+} from './data.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -91,9 +94,10 @@ function initMap() {
     .addTo(map);
   map.on('click', () => { if (S.sel) { S.sel = null; render(); } });
 }
-// Pin styles: coral = happy hour on now, cream = regular price, outlined = happy hour later today.
-function pinHTML(o, sel) {
-  if (!o) return `<div class="pin off${sel ? ' sel' : ''}"></div>`;
+// Pin styles: coral = happy hour on now, cream = regular price, outlined = happy hour later today,
+// small dot = nothing to show (fainter when the bar is closed).
+function pinHTML(o, sel, closed) {
+  if (!o) return `<div class="pin off${closed ? ' closed' : ''}${sel ? ' sel' : ''}"></div>`;
   return `<div class="pin ${o.state}${sel ? ' sel' : ''}"><span>${CATS[o.item.cat].emoji}</span>${esc(o.short)}</div>`;
 }
 function renderPins() {
@@ -102,7 +106,7 @@ function renderPins() {
     const hl = pick(b, t, opts()), sel = S.sel === b.id;
     if (!hl && !sel && filtering()) continue;
     seen.add(b.id);
-    const icon = L.divIcon({ className: 'pw', html: pinHTML(hl, sel), iconSize: hl ? [96, 46] : [20, 22], iconAnchor: hl ? [48, 46] : [10, 22] });
+    const icon = L.divIcon({ className: 'pw', html: pinHTML(hl, sel, isOpen(b, t) === false), iconSize: hl ? [96, 46] : [20, 22], iconAnchor: hl ? [48, 46] : [10, 22] });
     let m = markers.get(b.id);
     if (!m) {
       m = L.marker([b.lat, b.lng], { icon, title: b.name, keyboard: true }).addTo(map);
@@ -133,6 +137,15 @@ function hhPrice(h) {
   return esc(money(p)) + (h.reg && h.reg.value > p ? `<s>${esc(h.reg.long)}</s>` : '');
 }
 const catOrder = k => { const i = FILTER_CATS.indexOf(k); return i < 0 ? 99 : i; };
+// "Open now · until 2 AM", "Closed · opens 4 PM", or '' when the hours aren't entered.
+function openStatus(b, t) {
+  const open = isOpen(b, t);
+  if (open == null) return '';
+  if (open) { const w = openWindow(b, t); return `<span class="st open">Open now</span>${w.start === w.end ? ' · 24 hours' : ' · until ' + esc(timeLabel(w.end))}`; }
+  const n = nextOpen(b, t);
+  const when = n && (n.inDays === 0 ? '' : n.inDays === 1 ? 'tomorrow ' : DAY_NAMES[n.day] + ' ') + timeLabel(n.start);
+  return `<span class="st closed">Closed</span>${when ? ' · opens ' + esc(when) : ''}`;
+}
 
 function installTip() {
   if (!isIOS || standalone || store.get('bh-install-done', false)) return '';
@@ -150,10 +163,10 @@ function renderList() {
   const reg = rows.filter(r => r.o.state === 'regular').sort(sortFn);
   const later = rows.filter(r => r.o.state === 'later').sort((a, c) => a.o.item.start - c.o.item.start || sortFn(a, c));
   const card = ({ b, o }) => {
-    const it = o.item, next = o.state === 'regular' && nextHH(b, t, S.filter);
+    const it = o.item, next = o.state === 'regular' && nextHH(b, t, S.filter), w = o.state === 'regular' && openWindow(b, t);
     const sub = o.state === 'now' ? `<em>Happy hour until ${esc(it.endLabel)}</em>`
       : o.state === 'later' ? `<em class="c">Happy hour from ${esc(it.startLabel)}</em>`
-      : `<em class="m">Regular price${next ? ` · happy hour from ${esc(next.startLabel)}` : ''}</em>`;
+      : `<em class="m">Regular price${next ? ` · happy hour from ${esc(next.startLabel)}` : w && w.start !== w.end ? ` · open until ${esc(timeLabel(w.end))}` : ''}</em>`;
     return `<li><button class="card" data-bar="${esc(b.id)}">
     <span class="em">${CATS[it.cat].emoji}</span>
     <span><b>${esc(title(it))}</b><small>${esc(b.name)}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}${S.me ? ' · ' + distLabel(b) : ''}</small>${sub}</span>
@@ -176,12 +189,14 @@ function renderList() {
 
 function renderDetail(b) {
   const t = nowT();
-  const on = b.hh.filter(h => isOn(h, t)).sort(byPrice), later = b.hh.filter(h => laterToday(h, t)).sort(byPrice);
+  const closed = isOpen(b, t) === false;
+  const on = closed ? [] : b.hh.filter(h => isOn(h, t)).sort(byPrice), later = b.hh.filter(h => laterToday(h, t)).sort(byPrice);
   const groups = new Map();
   for (const h of b.hh) { const k = h.days.join() + '|' + h.start + '|' + h.endLabel; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
   const row = h => `<div class="dl"><span class="em">${CATS[h.cat].emoji}</span><span><b>${esc(title(h))}</b>${h.notes ? `<small>${esc(h.notes)}</small>` : ''}</span><span class="pr">${hhPrice(h)}</span></div>`;
   const mrow = m => `<div class="dl"><span class="em">${CATS[m.cat].emoji}</span><span><b>${esc(title(m))}</b>${m.notes ? `<small>${esc(m.notes)}</small>` : ''}</span><span class="pr">${esc(money(m.price))}</span></div>`;
-  const menu = [...b.menu].sort((x, y) => catOrder(x.cat) - catOrder(y.cat) || x.price - y.price);
+  const menu = regulars(b).sort((x, y) => catOrder(x.cat) - catOrder(y.cat) || x.price - y.price);
+  const status = openStatus(b, t);
   const dirs = isIOS ? `https://maps.apple.com/?daddr=${b.lat},${b.lng}&q=${encodeURIComponent(b.name)}` : `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`;
   const reviews = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.name + ' ' + (b.address || CONFIG.city))}`;
   const site = /^https?:\/\//i.test(b.website || '') ? b.website : b.website ? 'https://' + b.website : '';
@@ -189,6 +204,7 @@ function renderDetail(b) {
   return `<div class="det"><button class="back" data-back>← All bars</button>
     <h2>${esc(b.name)}</h2>
     <div class="meta">${[b.neighborhood, distLabel(b)].filter(Boolean).map(esc).join(' · ')}${b.address ? '<br>' + esc(b.address) : ''}
+      ${status ? '<br>' + status : ''}
       ${b.status === 'hidden' ? '<br><span class="tag">Hidden from testers</span>' : ''}</div>
     <div class="acts"><a class="btn" href="${esc(dirs)}" target="_blank" rel="noopener">Directions</a>
       <a class="btn alt" href="${esc(reviews)}" target="_blank" rel="noopener">Reviews</a>
@@ -198,6 +214,7 @@ function renderDetail(b) {
     ${menu.length ? `<h3>Regular prices</h3>${menu.map(mrow).join('')}` : ''}
     <h3>Happy hours every week</h3>
     ${[...groups.values()].map(g => `<div class="win${g.some(h => isOn(h, t)) ? ' on' : ''}">${esc(daysLabel(g[0].days))} · ${esc(g[0].startLabel)} – ${esc(g[0].endLabel)}</div>${g.sort(byPrice).map(row).join('')}`).join('') || '<p class="meta">No happy hour listed yet.</p>'}
+    ${b.hours.length ? `<h3>Opening hours</h3>${hoursByDay(b.hours).map(g => `<div class="hr${g.days.includes(t.day) ? ' today' : ''}"><span>${esc(daysLabel(g.days))}</span><span>${esc(g.label)}</span></div>`).join('')}` : ''}
     ${b.notes ? `<p class="note">${esc(b.notes)}</p>` : ''}
     <p class="note">${checked ? `Prices checked ${esc(checked)}. ` : ''}Prices can change; check with the bar.</p></div>`;
 }

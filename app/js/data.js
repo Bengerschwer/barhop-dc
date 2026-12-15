@@ -13,7 +13,7 @@ export const CATS = {
 };
 export const FILTER_CATS = ['beer', 'cocktail', 'wine', 'seltzer', 'spirit', 'na'];
 
-export const BAR_COLUMNS = ['id', 'name', 'address', 'lat', 'lng', 'neighborhood', 'website', 'notes', 'status', 'last_checked'];
+export const BAR_COLUMNS = ['id', 'name', 'address', 'lat', 'lng', 'neighborhood', 'hours', 'website', 'notes', 'status', 'last_checked'];
 export const HH_COLUMNS = ['bar_id', 'days', 'start', 'end', 'category', 'drink', 'price', 'regular_price', 'notes'];
 export const MENU_COLUMNS = ['bar_id', 'category', 'drink', 'price', 'notes'];
 
@@ -147,6 +147,38 @@ export function timeLabel(min, raw) {
   return h + (mm ? ':' + String(mm).padStart(2, '0') : '') + ' ' + ap;
 }
 
+// Opening hours, one cell in bars.csv: "Mon-Thu 4pm-12am; Fri-Sat 11am-2am; Sun closed".
+// -> [{ days, start, end }] windows. Days not listed are closed. Times need am/pm (or 24-hour "16:00"),
+// since "4-2" could mean anything; closing past midnight carries into the next day. Open and close at the
+// same time (or "24 hours") means open all day. Empty -> [] (hours unknown).
+const HOUR_T = String.raw`\d{1,2}(?::\d{2})?\s*(?:am|pm|a|p)?|noon|midnight`;
+const HOURS_RE = new RegExp(String.raw`^(.*?)[\s,:]*\b(${HOUR_T})\s*(?:-|–|—|to)\s*(${HOUR_T})$`, 'i');
+export function parseHours(s) {
+  const out = [];
+  for (const seg of String(s || '').split(/\s*[;\n|]\s*/).map(x => x.trim()).filter(Boolean)) {
+    let m;
+    if ((m = seg.match(/^(.*?)[\s,:]*closed$/i))) { parseDays(m[1]); continue; }
+    if ((m = seg.match(/^(.*?)[\s,:]*(?:open\s*)?24\s*(?:hours|hrs|h)$/i))) { out.push({ days: parseDays(m[1] || 'daily'), start: 0, end: 0 }); continue; }
+    if (!(m = seg.match(HOURS_RE))) throw new Error(`can't read hours "${seg}" (write them like Mon-Thu 4pm-12am; Fri-Sat 11am-2am)`);
+    for (const x of [m[2], m[3]]) if (!/[ap]|:|noon|midnight/i.test(x)) throw new Error(`add am or pm to "${x.trim()}" in "${seg}"`);
+    out.push({ days: parseDays(m[1] || 'daily'), start: parseTime(m[2]), end: parseTime(m[3]) });
+  }
+  return out;
+}
+// "4 PM – 2 AM", or "Open 24 hours"
+export const windowLabel = w => w.start === w.end ? 'Open 24 hours' : `${timeLabel(w.start)} – ${timeLabel(w.end)}`;
+// Hours grouped for display, Monday first: [{ days: [1,2,3,4], label: '4 PM – 12 AM' }, { days: [0], label: 'Closed' }]
+export function hoursByDay(hours) {
+  const groups = new Map();
+  for (const d of WEEK_ORDER) {
+    const ws = hours.filter(w => w.days.includes(d)).sort((a, b) => a.start - b.start);
+    const label = ws.length ? ws.map(windowLabel).join(', ') : 'Closed';
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(d);
+  }
+  return [...groups].map(([label, days]) => ({ days, label })).sort((a, b) => (a.label === 'Closed') - (b.label === 'Closed'));
+}
+
 // "$5", "5", "$5.50", "$2 off", "50% off", "half price" -> { kind, value, short, long }
 export function parsePrice(s) {
   const t = String(s || '').trim();
@@ -209,7 +241,9 @@ export function buildModel(barsCSV, hhCSV, menuCSV = '') {
     const status = (r.status || 'live').toLowerCase();
     if (!['live', 'hidden'].includes(status)) warn(F, L, `"${r.name}" status "${r.status}" should be live or hidden; treating it as live`);
     if (r.last_checked && !/^\d{4}-\d{2}-\d{2}$/.test(r.last_checked)) warn(F, L, `"${r.name}" last_checked should look like 2026-12-13`);
-    const bar = { ...r, lat, lng, status: status === 'hidden' ? 'hidden' : 'live', hh: [], menu: [] };
+    let hours = [];
+    try { hours = parseHours(r.hours); } catch (e) { err(F, L, `"${r.name}" opening hours: ${e.message}`); }
+    const bar = { ...r, lat, lng, status: status === 'hidden' ? 'hidden' : 'live', hours, hh: [], menu: [] };
     bars.push(bar); byId.set(r.id, bar);
   }
   for (const r of H.records) {
@@ -283,25 +317,58 @@ const byOffer = (a, b) => (a.price ?? 1000) - (b.price ?? 1000) || (a.type === '
 
 // What a bar's pin shows at time t. Options: cat (drink filter), hhOnly, max (price limit, null = any).
 // Order: a happy hour on now beats a regular price, which beats a happy hour later today.
+// A bar whose opening hours say it's closed at t shows no happy hour or regular price, only a later happy hour.
 // With a price limit, only drinks with a known price at or under it count.
 export function pick(bar, t, { cat = 'all', hhOnly = false, max = null } = {}) {
   // Under "All drinks" a $3 soda shouldn't headline a bar: non-alcoholic drinks only show when nothing else does.
   if (cat === 'all') return pickIn(bar, t, x => x.cat !== 'na', hhOnly, max) || pickIn(bar, t, x => x.cat === 'na', hhOnly, max);
-  return pickIn(bar, t, x => matches(x, cat), hhOnly, max);
+  // An "All drinks" happy hour's usual price isn't a price for every drink, so it only counts under "All drinks".
+  return pickIn(bar, t, x => matches(x, cat) && !(x.fromHH && x.cat === 'any'), hhOnly, max);
 }
 function pickIn(bar, t, ok, hhOnly, max) {
   const okPrice = o => max == null || (o.price != null && o.price <= max + 1e-9);
+  const open = isOpen(bar, t); // null = hours unknown, so treated as open
   const hh = bar.hh.filter(ok);
-  const now = hh.filter(h => isOn(h, t)).map(h => hhOffer(h, 'now')).filter(okPrice).sort(byOffer);
+  const now = open === false ? [] : hh.filter(h => isOn(h, t)).map(h => hhOffer(h, 'now')).filter(okPrice).sort(byOffer);
   if (now.length) return now[0];
-  if (!hhOnly) {
-    const reg = bar.menu.filter(ok).map(menuOffer).filter(okPrice).sort(byOffer);
+  if (!hhOnly && open !== false) {
+    const reg = regulars(bar, t).filter(ok).map(menuOffer).filter(okPrice).sort(byOffer);
     if (reg.length) return reg[0];
   }
   const later = hh.filter(h => laterToday(h, t)).map(h => hhOffer(h, 'later')).filter(okPrice)
     .sort((a, b) => a.item.start - b.item.start || byOffer(a, b));
   return later[0] || null;
 }
+// Regular prices: the bar's menu, plus the usual price of each happy hour drink, so a bar still has
+// prices outside happy hour. Pass t to leave out drinks whose happy hour is on at t.
+export function regulars(bar, t) {
+  const out = [...bar.menu], key = x => x.cat + '|' + (x.drink || '').trim().toLowerCase();
+  const seen = new Set(out.map(key));
+  for (const h of bar.hh) {
+    if (!h.reg || (t && isOn(h, t)) || seen.has(key(h))) continue;
+    // "Beer, usually $8" with no drink name adds nothing when the menu already has a beer at $8
+    if (!h.drink && out.some(m => m.cat === h.cat && m.price === h.reg.value)) continue;
+    seen.add(key(h));
+    out.push({ bar_id: bar.id, category: h.category, cat: h.cat, drink: h.drink, price: h.reg.value, notes: '', fromHH: true });
+  }
+  return out;
+}
+
+/* ---------- opening hours ---------- */
+// Open at t? null when the bar's hours aren't entered.
+export const isOpen = (bar, t) => bar.hours.length ? bar.hours.some(w => isOn(w, t)) : null;
+// The opening window the bar is in at t (for "Open until 2 AM").
+export const openWindow = (bar, t) => bar.hours.find(w => isOn(w, t)) || null;
+// When the bar next opens after t: { day, start, inDays } (inDays 0 = today), or null.
+export function nextOpen(bar, t) {
+  for (let i = 0; i < 8; i++) {
+    const day = (t.day + i) % 7;
+    const starts = bar.hours.filter(w => w.days.includes(day) && (i > 0 || w.start > t.min)).map(w => w.start);
+    if (starts.length) return { day, start: Math.min(...starts), inDays: i };
+  }
+  return null;
+}
+
 // The next happy hour starting later today (for "Happy hour from 4 PM" notes).
 export const nextHH = (bar, t, cat = 'all') => bar.hh.filter(h => matches(h, cat) && laterToday(h, t)).sort((a, b) => a.start - b.start)[0] || null;
 

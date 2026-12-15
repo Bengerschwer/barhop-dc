@@ -5,6 +5,9 @@ A live map of drink prices and happy hours in Washington, DC. Each pin shows a d
 - **coral** pins are a happy hour on now
 - **cream** pins are the bar's regular price
 - **outlined** pins are a happy hour starting later today
+- a small **dot** means nothing to show right now (a fainter dot: the bar is closed)
+
+Bars with opening hours only show prices while they're open.
 
 At the top of the map, testers pick a drink type (beer, cocktails, wine, seltzer, shots and spirits, non-alcoholic). They can also switch on **Happy hours only**, or slide the **price** down to see only drinks under, say, $8.
 
@@ -81,6 +84,7 @@ You can also edit `data/bars.csv`, `data/menu.csv` and `data/happy_hours.csv` di
 | lat, lng | yes | `38.9170`, `-77.0320` | in Google Maps, right-click the bar and click the coordinates to copy them |
 | address | | `1500 14th St NW` | |
 | neighborhood | | `Logan Circle` | |
+| hours | | `Mon-Thu 4pm-12am; Fri-Sat 11am-2am` | opening hours, one cell. Separate groups of days with `;`. Days not listed are closed (`Sun closed` is fine too). Times need am/pm; closing after midnight carries over. Blank means unknown, so prices show at any time. |
 | website | | `https://…` | website or Instagram |
 | notes | | `Bar seating only` | shown to testers |
 | status | | `live` or `hidden` | blank means live |
@@ -107,7 +111,7 @@ You can also edit `data/bars.csv`, `data/menu.csv` and `data/happy_hours.csv` di
 | category | yes | see the categories below |
 | drink | | `Coors Light`, `Mojito`, `Rail drinks`; leave blank for the whole category |
 | price | yes | `$5`, `$5.50`, `$2 off`, `50% off`, `half price` |
-| regular_price | | `$8`, shown crossed out. Leave it blank when `menu.csv` has the same drink name for this bar: the app uses that price. |
+| regular_price | | `$8`, shown crossed out. Outside the happy hour it also counts as the drink's regular price, so a bar with happy hour usual prices has prices on the map all day. Leave it blank when `menu.csv` has the same drink name for this bar: the app uses that price. |
 | notes | | `Drafts only` |
 
 **Categories** (the `category` column in both files)
@@ -126,8 +130,10 @@ All times are DC time, whatever time zone a tester's phone is set to.
 
 **What a pin shows.** For each bar the app picks one price, in this order:
 1. The cheapest happy hour drink on now (coral pin).
-2. Otherwise the cheapest regular price (cream pin), unless **Happy hours only** is on.
+2. Otherwise the cheapest regular price (cream pin), unless **Happy hours only** is on. Regular prices are the bar's `menu.csv` rows plus the usual prices on its happy hour rows.
 3. Otherwise the next happy hour starting later today (outlined pin).
+
+Steps 1 and 2 only apply while the bar is open, when its opening hours are entered. The usual price on an **All drinks** happy hour row only counts under the All drinks filter.
 
 Only drinks matching the chosen drink type and under the price slider count. Under **All drinks**, non-alcoholic prices only show when a bar has nothing else listed. Deals like `$2 off` or `half price` count as the price you'd pay when the usual price is known. Without a usual price, they're left out once the price slider is used.
 

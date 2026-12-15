@@ -1,6 +1,6 @@
 # How to add a DC bar, its prices and its happy hour menu
 
-This guide shows how to get one bar into the app: its precise location, its regular drink prices, its happy hour days and times, and every happy hour drink with its name and price. It follows one example bar from start to finish. Screenshots are from an iPhone; the editor works the same on a computer.
+This guide shows how to get one bar into the app: its precise location, its opening hours, its regular drink prices, its happy hour days and times, and every happy hour drink with its name and price. It follows one example bar from start to finish. Screenshots are from an iPhone; the editor works the same on a computer.
 
 **Links**
 - Editor (to add bars): https://bengerschwer.github.io/barhop-dc/editor/
@@ -19,6 +19,7 @@ Take a photo of the drinks menu and the happy hour menu or chalkboard. It's the 
 |---|---|---|
 | Bar name | The Lantern Room | As written on the sign. |
 | Precise location | Standing at the front door | You'll set this in the editor (step 3). |
+| Opening hours | Sun–Thu 4 PM–1 AM, Fri–Sat 4 PM–2 AM | From the door, the bar's website or its Google Maps listing. |
 | Regular prices | Miller Lite $6, house wine $11 | A few typical drinks from the regular menu: a draft beer, a glass of wine, a cocktail, plus seltzer or non-alcoholic drinks if they have them. |
 | Happy hour days and times | Mon–Fri, 4–7 PM; Sun–Thu, 10 PM–close | Some bars have two windows; note each one. |
 | Each drink on the happy hour menu | Miller Lite $3 | Name and happy hour price. |
@@ -28,6 +29,8 @@ Take a photo of the drinks menu and the happy hour menu or chalkboard. It's the 
 **The example used in this guide** (a made-up bar):
 
 > **The Lantern Room**, Logan Circle
+>
+> *Open Sun–Thu 4 PM–1 AM, Fri–Sat 4 PM–2 AM*
 >
 > *Regular menu*
 > - Miller Lite: $6
@@ -100,12 +103,21 @@ You'll see the list of bars. Tap **+ Add bar**.
 4. **Website or Instagram:** optional. Testers get a button to open it.
 5. **Prices last checked:** set to today automatically. Testers see "Prices checked Dec 13, 2026". Tap **Today** whenever you re-confirm a bar.
 6. **Notes for testers:** optional. Use it for rules that cover the whole bar, like "Happy hour at the bar only".
+7. **Opening hours:** tap **+ Add opening hours**. The first row starts with every day selected. Untap the days with different hours, then pick **Opens** and **Closes**. Tap **+ Add opening hours** again: the new row starts with the days you untapped, so you only pick its times. Closing after midnight, like 1 AM, counts as that same night. Days with no hours count as closed. The line under the rows shows what testers will see.
+
+   For the example bar: Sun–Thu 4 PM to 1 AM, then Fri and Sat 4 PM to 2 AM.
+
+<img src="images/03b-opening-hours.png" width="320" alt="Opening hours with two rows: Sunday to Thursday 4 PM to 1 AM, and Friday and Saturday 4 PM to 2 AM">
+
+While the bar is closed, testers see no prices for it and its pin turns into a faint dot. The bar's page says "Closed · opens 4 PM" or "Open now · until 1 AM". Leave the hours empty if you don't know them yet: the bar's prices then show at any time.
 
 ---
 
 ## 4. Add regular prices
 
-Regular prices are what drinks cost outside happy hour. Testers see them on the map whenever no happy hour is on, so every bar gets a price on the map all day, not just from 4 to 7.
+Regular prices are what drinks cost outside happy hour. Testers see them on the map while the bar is open and no happy hour is on, so every bar gets a price on the map all evening, not just from 4 to 7.
+
+The **Usual price** on a happy hour card (step 5) also counts as a regular price, so you only need to add drinks here that aren't on a happy hour card. The editor lists the ones it already has from the cards above the regular prices.
 
 Tap **+ Add a regular price** for each drink. Each one has:
 
@@ -155,12 +167,12 @@ Then tap **+ Add a happy hour deal** for the next drink. **The new card copies t
 | Card | Drink type | Specific drink | Happy hour price | Usual price | Note |
 |---|---|---|---|---|---|
 | 1 | Beer | Miller Lite | $3 | *(from regular prices)* | |
-| 2 | Beer | *(blank)* | $5 | $8 | All drafts |
+| 2 | Beer | Drafts | $5 | *(from regular prices)* | |
 | 3 | Wine | House wine | $6 | *(from regular prices)* | |
 | 4 | Cocktails | Old Fashioned | $8 | *(from regular prices)* | |
 | 5 | Shots & spirits | Rail drinks | $5 | *(from regular prices)* | |
 
-Card 2 has no drink name, so it can't borrow "Drafts $8" from the regular prices; type the usual price in.
+A card borrows the usual price only when its drink name matches a regular price exactly. Otherwise type it in.
 
 For the **late-night window**, add one more card and change its days and times. Sun–Thu, 10 PM to Close, drink type **All drinks**, price `$2 off`:
 
@@ -197,7 +209,7 @@ You can add several bars and publish them all at once. If a teammate publishes a
 
 ## Editing a bar later
 
-- **Change prices or times:** open the editor, tap the bar, edit the regular prices or the cards, tap **Today** next to **Prices last checked**, then publish.
+- **Change prices or times:** open the editor, tap the bar, edit the opening hours, regular prices or cards, tap **Today** next to **Prices last checked**, then publish.
 - **Hide a bar** (for example, while re-checking it): set **Show to testers** to **Hidden** and publish.
 - **Remove a bar:** tap **Remove bar** at the top of the bar, then publish.
 - **Changed your mind before publishing?** **Undo my changes** resets one bar; **Discard all changes** resets everything you haven't published.
@@ -243,8 +255,8 @@ Here's the example bar as spreadsheet rows.
 **bars.csv** (one row per bar)
 
 ```csv
-id,name,address,lat,lng,neighborhood,website,notes,status,last_checked
-the-lantern-room,The Lantern Room,P St NW,38.909700,-77.031600,Logan Circle,https://www.instagram.com/,Happy hour prices at the bar only.,live,2026-12-13
+id,name,address,lat,lng,neighborhood,hours,website,notes,status,last_checked
+the-lantern-room,The Lantern Room,P St NW,38.909700,-77.031600,Logan Circle,Sun-Thu 4pm-1am; Fri-Sat 4pm-2am,https://www.instagram.com/,Happy hour prices at the bar only.,live,2026-12-13
 ```
 
 **menu.csv** (regular prices, one row per drink; `bar_id` matches the bar's `id`)
@@ -265,14 +277,14 @@ the-lantern-room,na,Athletic Lite,$6,Can
 ```csv
 bar_id,days,start,end,category,drink,price,regular_price,notes
 the-lantern-room,Mon-Fri,4pm,7pm,beer,Miller Lite,$3,,
-the-lantern-room,Mon-Fri,4pm,7pm,beer,,$5,$8,All drafts
+the-lantern-room,Mon-Fri,4pm,7pm,beer,Drafts,$5,,
 the-lantern-room,Mon-Fri,4pm,7pm,wine,House wine,$6,,
 the-lantern-room,Mon-Fri,4pm,7pm,cocktail,Old Fashioned,$8,,
 the-lantern-room,Mon-Fri,4pm,7pm,spirit,Rail drinks,$5,,
 the-lantern-room,Sun-Thu,10pm,close,any,,$2 off,,Late night: every drink
 ```
 
-An empty `regular_price` takes the price from `menu.csv` when the drink name matches.
+An empty `regular_price` takes the price from `menu.csv` when the drink name matches. In the `hours` cell, separate groups of days with `;` and write times with am/pm. If a cell has commas in it, Google Sheets and Excel add the quotes for you.
 
 Steps:
 1. On GitHub, open each file in `data/` and click the download button (**Download raw file**). Open both in Google Sheets or Excel, or import them in Google Sheets with **File › Import › Upload**.

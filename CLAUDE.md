@@ -6,7 +6,7 @@ Read this before working on the repo. It is the handoff from the session that bu
 
 A beta, tested with friends in Washington, DC: a map of bars where each pin shows a drink-category emoji and a price (🍺 $4).
 
-- **Pin colors:** coral = happy hour on now, cream = the bar's regular price, dark with a coral outline = happy hour later today.
+- **Pin colors:** coral = happy hour on now, cream = the bar's regular price, dark with a coral outline = happy hour later today, small grey dot = nothing to show (fainter when the bar is closed).
 - **Map filters:** a "Happy hours only" switch pinned at the start of the drink-type chip row, and a price slider ($2–$20, far right = any price) on its own row below. The filter, switch and slider persist in localStorage.
 - **Bar details:** tapping a pin shows the bar: happy hour drinks with usual prices crossed out, regular prices, the weekly schedule, Directions (Apple Maps on iPhone) and a Reviews link (Google Maps search).
 
@@ -28,7 +28,7 @@ An earlier interactive prototype covered the bar side: price steppers, one-tap "
 
 - **No backend and no build dependencies.** A static site on GitHub Pages: plain ES modules, Leaflet 1.9.4 vendored in `app/vendor/leaflet/`. Node 18+ only for the scripts. Keep it dependency-free unless there's a strong reason.
 - **Data** is three CSV files, joined by `bar_id`. The column guide is in the README.
-  - `data/bars.csv`: one row per bar, `lat`/`lng` required.
+  - `data/bars.csv`: one row per bar, `lat`/`lng` required. `hours` is one cell, like `Mon-Thu 4pm-12am; Fri-Sat 11am-2am` (`parseHours` in `data.js`; am/pm required, days not listed are closed, blank = unknown). The editor edits it as rows of day chips and time selects (`x.hours`), or as plain text when a spreadsheet-typed cell can't be read.
   - `data/menu.csv`: regular prices, one row per drink, plain prices only. Added Dec 2026. The app, editor and validator treat a missing file as empty.
   - `data/happy_hours.csv`: one row per drink deal.
 - **`app/js/data.js` is the single source of truth for data rules**: CSV parsing and writing, and lenient parsing of days ("Mon-Fri", "Sun-Thu", "Daily"), times ("4pm", "16:00", "close" = 2 AM, overnight windows), prices ("$5", "$2 off", "50% off", "half price") and categories (`normCategory`, with aliases). The app, the editor and `scripts/validate.mjs` (CI) all import it, so a rule change applies everywhere at once. Rows with errors are skipped by the app; CI fails on errors.
@@ -36,6 +36,8 @@ An earlier interactive prototype covered the bar side: price steppers, one-tap "
   1. the cheapest happy hour on now;
   2. else, unless `hhOnly`, the cheapest regular price;
   3. else the next happy hour later today.
+
+  Steps 1 and 2 are skipped when the bar's hours say it's closed (`isOpen` is false; null when there are no hours). Regular prices come from `regulars(bar, t)`: `menu.csv` plus the usual price of every happy hour row that isn't on at `t`. That way the team's existing usual prices show outside happy hour without retyping them. The usual price of an `any` happy hour row only counts under the "All drinks" filter, since it isn't the price of every drink.
 
   `effPrice` turns "$2 off" or "50% off" into a real price when the usual price is known. With a price limit, deals with no computable price are left out. A happy hour row with an empty `regular_price` borrows the `menu.csv` price of the same drink name (case-insensitive), in `buildModel`.
 - **Times are DC time** (`CONFIG.timeZone` = America/New_York in `app/js/config.js`), whatever the phone's zone.
@@ -87,7 +89,7 @@ npm run build   # build _site/ (gitignored)
 
 ## Status at handoff (Dec 2026)
 
-- **Live:** 4 Georgetown bars entered by the team through the editor. The sample bars have been removed. No regular prices entered yet. Billy Hicks' "High Noons" deal is filed as `any` and would fit the new `seltzer` category; that's the team's call.
+- **Live:** 4 Georgetown bars entered by the team through the editor. The sample bars have been removed. No `menu.csv` prices or opening hours entered yet; outside happy hour the pins show the usual prices from the happy hour rows. Billy Hicks' "High Noons" deal is filed as `any` and would fit the new `seltzer` category; that's the team's call.
 - **Open report:** once, the editor stuck on "Loading"; the cause couldn't be reproduced. The diagnostics above were added so the page now says what's wrong.
 - **Ideas not built yet:**
   - degrees-minutes-seconds coordinates

@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import {
   CATS, DAYS, BAR_COLUMNS, HH_COLUMNS, MENU_COLUMNS, parseCSV, toCSV, parseDays, daysLabel, parseTime, timeLabel,
-  parsePrice, normCategory, buildModel, slugify, localDateISO, money,
+  parsePrice, normCategory, buildModel, slugify, localDateISO, money, parseHours, hoursByDay,
 } from './data.js';
 
 const $ = s => document.querySelector(s);
@@ -26,7 +26,7 @@ function detectRepo() {
 
 const S = {
   token: store.get('bh-ed-token', ''), repo: detectRepo(), branch: CONFIG.branch || 'main',
-  model: null,   // { bars: [{k, row, hh:[row], menu:[row]}], headers, orphans, orphansMenu }
+  model: null,   // { bars: [{k, row, hours, hh:[row], menu:[row]}], headers, orphans, orphansMenu }
   base: new Map(), // k -> bar as last loaded from GitHub
   dirty: {},     // k -> 'edit' | 'new' | 'delete'
   sel: null, q: '', busy: false,
@@ -64,7 +64,7 @@ async function fetchRemote() {
 const union = (a, b) => [...a, ...b.filter(x => !a.includes(x))];
 function toModel(bText, hText, mText) {
   const B = parseCSV(bText), H = parseCSV(hText), M = parseCSV(mText || '');
-  const bars = B.records.map(r => ({ k: r.id, row: { ...r }, hh: [], menu: [] }));
+  const bars = B.records.map(r => ({ k: r.id, row: { ...r }, hours: hoursRows(r.hours), hh: [], menu: [] }));
   const by = new Map(bars.map(x => [x.row.id, x])), orphans = [], orphansMenu = [];
   for (const r of H.records) { const x = by.get(r.bar_id); if (x) x.hh.push({ ...r }); else orphans.push({ ...r }); }
   for (const r of M.records) { const x = by.get(r.bar_id); if (x) x.menu.push({ ...r }); else orphansMenu.push({ ...r }); }
@@ -110,7 +110,7 @@ async function load() {
   if (d && d.repo === S.repo && d.dirty) {
     S.dirty = d.dirty;
     S.model = { ...fresh, bars: [...fresh.bars] };
-    for (const x of d.bars) { x.menu ||= []; const i = S.model.bars.findIndex(y => y.k === x.k); if (i >= 0) S.model.bars[i] = x; else S.model.bars.push(x); }
+    for (const x of d.bars) { x.menu ||= []; if (x.hours === undefined) x.hours = hoursRows(x.row.hours); const i = S.model.bars.findIndex(y => y.k === x.k); if (i >= 0) S.model.bars[i] = x; else S.model.bars.push(x); }
     for (const k of Object.keys(S.dirty)) if (!S.model.bars.some(x => x.k === k)) delete S.dirty[k];
   } else { S.model = fresh; S.dirty = {}; }
   renderApp();
@@ -136,19 +136,37 @@ function menuProblems(r) {
   else { try { if (parsePrice(r.price).kind !== 'fixed') throw 0; } catch { p.push('Regular price should be a plain price like $8'); } }
   return p;
 }
+// Opening hours are edited as rows ({ days: 'Mon-Thu', open: '4pm', close: '12am' }) and stored in the
+// bar's "hours" cell as "Mon-Thu 4pm-12am; Fri-Sat 11am-2am". x.hours is null when the cell can't be read
+// (typed in a spreadsheet): then it's edited as text.
+function hoursRows(text) {
+  try { return parseHours(text).map(w => ({ days: daysCSV(w.days), open: timeCSV(w.start), close: timeCSV(w.end) })); } catch { return null; }
+}
+const syncHours = x => { if (x.hours) x.row.hours = x.hours.map(r => `${r.days || '?'} ${r.open || '?'}-${r.close || '?'}`).join('; '); };
+function hoursRowProblems(r) {
+  const p = [];
+  if (!safeDays(r.days).length) p.push('Pick the days');
+  if (!r.open) p.push('Pick when it opens');
+  if (!r.close) p.push('Pick when it closes');
+  return p;
+}
+function hoursProblems(x) {
+  if (x.hours) return x.hours.flatMap(hoursRowProblems);
+  try { parseHours(x.row.hours); return []; } catch (e) { return ['Opening hours: ' + e.message]; }
+}
 function barProblems(x) {
   const p = [];
   if (!x.row.name?.trim()) p.push('Add the bar name');
   if (!isFinite(parseFloat(x.row.lat)) || !isFinite(parseFloat(x.row.lng))) p.push('Place the bar on the map: search for it or tap the map');
   return p;
 }
-const hasProblems = x => barProblems(x).length || x.hh.some(h => hhProblems(h).length) || (x.menu || []).some(r => menuProblems(r).length);
+const hasProblems = x => barProblems(x).length || hoursProblems(x).length || x.hh.some(h => hhProblems(h).length) || (x.menu || []).some(r => menuProblems(r).length);
 
 /* ---------- helpers ---------- */
 const pad = n => String(n).padStart(2, '0');
-const timeCSV = m => { const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}${mm ? ':' + pad(mm) : ''}${h < 12 ? 'am' : 'pm'}`; };
-const daysCSV = d => daysLabel(d).replace(/–/g, '-');
-const safeDays = s => { try { return parseDays(s); } catch { return []; } };
+function timeCSV(m) { const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}${mm ? ':' + pad(mm) : ''}${h < 12 ? 'am' : 'pm'}`; }
+function daysCSV(d) { return daysLabel(d).replace(/–/g, '-'); }
+function safeDays(s) { try { return parseDays(s); } catch { return []; } }
 function timeOptions(raw, end) {
   const isClose = end && /^clos/i.test(raw || '');
   let cur = null; try { if (!isClose) cur = parseTime(raw, { end }); } catch { }
@@ -247,7 +265,7 @@ function selectBar(k) {
 }
 function addBar() {
   const k = 'new-' + Date.now().toString(36);
-  S.model.bars.push({ k, row: { id: '', name: '', address: '', lat: '', lng: '', neighborhood: '', website: '', notes: '', status: 'live', last_checked: localDateISO() }, hh: [], menu: [] });
+  S.model.bars.push({ k, row: { id: '', name: '', address: '', lat: '', lng: '', neighborhood: '', hours: '', website: '', notes: '', status: 'live', last_checked: localDateISO() }, hours: [], hh: [], menu: [] });
   S.dirty[k] = 'new'; saveDraft(); renderPub();
   selectBar(k);
   $('#f-search')?.focus();
@@ -261,7 +279,7 @@ function renderForm() {
   if (emap) { emap.remove(); emap = null; emarker = null; }
   if (!x) {
     $('#form').innerHTML = `<div class="blank"><h2>Pick a bar to edit, or add a new one</h2>
-      <p>Each bar has a location, its regular drink prices and any number of happy hour deals. When you're done, press <b>Publish to testers</b>. Testers see changes about a minute later.</p>
+      <p>Each bar has a location, opening hours, its regular drink prices and any number of happy hour deals. When you're done, press <b>Publish to testers</b>. Testers see changes about a minute later.</p>
       <p><a href="https://github.com/${esc(S.repo)}/blob/${esc(S.branch)}/docs/adding-happy-hours.md" target="_blank" rel="noopener">Step-by-step guide with screenshots</a></p></div>`;
     return;
   }
@@ -290,8 +308,14 @@ function renderForm() {
       <label for="f-checked">Prices last checked<span style="display:flex;gap:8px"><input type="date" id="f-checked" data-f="last_checked" value="${esc(r.last_checked)}"><button class="btn alt sm" id="today" style="align-self:center">Today</button></span></label>
       <label for="f-notes" class="wide">Notes for testers (optional)<textarea id="f-notes" data-f="notes" placeholder="e.g. Happy hour is bar seating only">${esc(r.notes)}</textarea></label>
     </div>
+    <h3 class="sec">Opening hours</h3>
+    <p class="lead">When the bar is open. Testers see a bar's prices only while it's open. Days with no hours count as closed; add a second row for days with different hours.</p>
+    <div id="hours"></div>
+    <div class="addrow"><button class="btn" id="addHours">+ Add opening hours</button></div>
+    <p class="small" id="hoursSum"></p>
     <h3 class="sec">Regular prices</h3>
-    <p class="lead">What drinks cost outside happy hour. Testers see these on the map whenever no happy hour is on. Add a few typical drinks: a draft beer, a house cocktail, a glass of wine.</p>
+    <p class="lead">What drinks cost outside happy hour. Testers see these on the map while the bar is open and no happy hour is on. Add a few typical drinks: a draft beer, a house cocktail, a glass of wine.</p>
+    <p class="small" id="menuFromHH"></p>
     <div id="menu"></div>
     <div class="addrow"><button class="btn" id="addMenu">+ Add a regular price</button></div>
     <h3 class="sec">Happy hour deals</h3>
@@ -300,7 +324,42 @@ function renderForm() {
     <div class="addrow"><button class="btn" id="addHH">+ Add a happy hour deal</button></div>
     <ul class="probs" id="barProbs" style="margin-top:14px"></ul>`;
   initFormMap(x);
-  renderMenu(); renderHHs(); renderBarProbs();
+  renderHours(); renderMenu(); renderHHs(); renderBarProbs();
+}
+function renderHours() {
+  const x = cur();
+  if (!x.hours) { // the cell couldn't be read: edit it as text
+    $('#hours').innerHTML = `<label for="f-hours">Opening hours, as typed in the spreadsheet<input type="text" id="f-hours" data-f="hours" value="${esc(x.row.hours)}" placeholder="Mon-Thu 4pm-12am; Fri-Sat 11am-2am"></label>
+      <ul class="probs" id="hoursProbs">${hoursProblems(x).map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+      <div class="addrow" style="margin-top:8px"><button class="btn alt sm" id="hoursReset">Clear and use the day and time pickers</button></div>`;
+    $('#addHours').hidden = true; $('#hoursSum').textContent = '';
+    return;
+  }
+  $('#addHours').hidden = false;
+  $('#hours').innerHTML = x.hours.map((r, i) => {
+    const days = safeDays(r.days);
+    return `<div class="oh" data-i="${i}">
+      <div class="days" role="group" aria-label="Days">${WEEK.map(d => `<button data-oday="${d}" aria-pressed="${days.includes(d)}">${DAYS[d]}</button>`).join('')}</div>
+      <label>Opens<select data-o="open">${timeOptions(r.open, false)}</select></label>
+      <label>Closes<select data-o="close">${timeOptions(r.close, false)}</select></label>
+      <button class="rm" data-rmo="${i}" aria-label="Remove these hours" title="Remove">×</button>
+      <ul class="probs">${hoursRowProblems(r).map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>`;
+  }).join('') || '<p class="small">Not entered yet. Until they are, testers see this bar\'s regular prices at any time of day.</p>';
+  let sum = ''; try { const w = parseHours(x.row.hours); if (w.length) sum = 'Testers see: ' + hoursByDay(w).map(g => `${daysLabel(g.days)} ${g.label === 'Closed' ? 'closed' : g.label}`).join(' · '); } catch { }
+  $('#hoursSum').textContent = sum;
+}
+// The usual prices on happy hour cards also count as regular prices (data.js regulars()); list them so nobody types them twice.
+function renderMenuNote() {
+  const x = cur(); if (!x) return;
+  const key = (c, d) => c + '|' + (d || '').trim().toLowerCase(), have = new Set(x.menu.map(r => key(catOf(r), r.drink)));
+  const list = [];
+  for (const h of x.hh) {
+    let p = null; try { p = h.regular_price && parsePrice(h.regular_price); } catch { }
+    const k = key(catOf(h), h.drink);
+    if (!p || p.kind !== 'fixed' || have.has(k)) continue;
+    have.add(k); list.push(`${h.drink || CATS[catOf(h)].label} ${money(p.value)}`);
+  }
+  $('#menuFromHH').textContent = list.length ? `Already counted from the happy hour cards' usual prices: ${list.join(', ')}. Add other drinks here.` : '';
 }
 const catSelect = (attr, cat) => `<select ${attr}>${Object.entries(CATS).map(([k, v]) => `<option value="${k}"${k === cat ? ' selected' : ''}>${v.emoji} ${v.label}</option>`).join('')}</select>`;
 const drinkHint = cat => ({ cocktail: 'e.g. Mojito', wine: 'e.g. House red', seltzer: 'e.g. White Claw', spirit: 'e.g. Rail drinks', na: 'e.g. Athletic IPA', any: 'e.g. Everything' })[cat] || 'e.g. Coors Light';
@@ -316,6 +375,7 @@ function renderMenu() {
       <button class="rm" data-rmm="${i}" aria-label="Remove this price" title="Remove">×</button>
       <ul class="probs">${menuProblems(r).map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>`;
   }).join('') || '<p class="small">No regular prices yet.</p>';
+  renderMenuNote();
 }
 // The price a happy hour card falls back to when Usual price is empty: the regular price with the same drink name.
 const menuMatch = (x, h) => h.drink && x.menu.find(r => r.drink && r.drink.trim().toLowerCase() === h.drink.trim().toLowerCase() && !menuProblems(r).length);
@@ -347,6 +407,7 @@ function renderHHs() {
       </div>
       <ul class="probs">${probsHTML(h)}</ul></div>`;
   }).join('') || '<p class="small">No happy hour deals yet.</p>';
+  renderMenuNote();
 }
 function catOf(h) { try { return normCategory(h.category); } catch { return 'beer'; } }
 function pvHTML(h, i) {
@@ -494,6 +555,7 @@ async function publish() {
     if (!done) throw new Error('Someone else is publishing right now. Try again in a moment.');
     const selName = cur()?.row.name;
     S.model = done.merged; S.dirty = {}; store.del('bh-ed-draft');
+    for (const x of S.model.bars) if (!x.hours) x.hours = hoursRows(x.row.hours); // fixed text hours go back to the pickers
     S.base = new Map(S.model.bars.map(x => [x.k, clone(x)]));
     S.sel = S.model.bars.find(x => x.row.name === selName)?.k || null;
     renderApp();
@@ -509,17 +571,22 @@ async function publish() {
 document.addEventListener('input', e => {
   const x = S.model && cur(); if (!x) return;
   const t = e.target;
-  if (t.dataset.f) { x.row[t.dataset.f] = t.value; touch(x); renderBarProbs(); }
+  if (t.dataset.f) {
+    x.row[t.dataset.f] = t.value; touch(x); renderBarProbs();
+    if (t.dataset.f === 'hours') $('#hoursProbs').innerHTML = hoursProblems(x).map(m => `<li>${esc(m)}</li>`).join('');
+  }
   else if (t.dataset.h && t.tagName === 'INPUT') {
     const card = t.closest('.hh'), i = +card.dataset.i; x.hh[i][t.dataset.h] = t.value; touch(x);
     card.querySelector('.pv').innerHTML = pvHTML(x.hh[i], i);
     card.querySelector('.probs').innerHTML = probsHTML(x.hh[i]);
     if (t.dataset.h === 'drink') card.querySelector('[data-h="regular_price"]').placeholder = usualHint(x, x.hh[i]);
+    if (t.dataset.h === 'drink' || t.dataset.h === 'regular_price') renderMenuNote();
   }
   else if (t.dataset.m && t.tagName === 'INPUT') {
     const row = t.closest('.mi'), i = +row.dataset.i; x.menu[i][t.dataset.m] = t.value; touch(x);
     row.querySelector('.probs').innerHTML = menuProblems(x.menu[i]).map(m => `<li>${esc(m)}</li>`).join('');
     document.querySelectorAll('.hh').forEach(c => { c.querySelector('[data-h="regular_price"]').placeholder = usualHint(x, x.hh[+c.dataset.i]); });
+    renderMenuNote();
   }
 });
 document.addEventListener('change', e => {
@@ -527,6 +594,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.h && t.tagName === 'SELECT') { const i = +t.closest('.hh').dataset.i; x.hh[i][t.dataset.h] = t.value; touch(x); renderHHs(); }
   else if (t.dataset.m && t.tagName === 'SELECT') { const i = +t.closest('.mi').dataset.i; x.menu[i][t.dataset.m] = t.value; touch(x); renderMenu(); }
+  else if (t.dataset.o) { const i = +t.closest('.oh').dataset.i; x.hours[i][t.dataset.o] = t.value; syncHours(x); touch(x); renderHours(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'f-search') { e.preventDefault(); search(); } });
 document.addEventListener('click', e => {
@@ -541,6 +609,18 @@ document.addEventListener('click', e => {
   else if (t.id === 'addHH') { x.hh.push(newHH(x.hh[x.hh.length - 1])); touch(x); renderHHs(); $(`.hh[data-i="${x.hh.length - 1}"] [data-h="drink"]`)?.focus(); }
   else if (t.dataset.dup) { const i = +t.dataset.dup; x.hh.splice(i + 1, 0, { ...x.hh[i] }); touch(x); renderHHs(); }
   else if (t.dataset.rm) { x.hh.splice(+t.dataset.rm, 1); touch(x); renderHHs(); }
+  else if (t.id === 'addHours') {
+    // A new row starts with the days no other row covers yet, so Mon–Thu then Fri–Sat takes two taps.
+    const used = new Set(x.hours.flatMap(r => safeDays(r.days))), free = WEEK.filter(d => !used.has(d));
+    x.hours.push({ days: free.length ? daysCSV(free) : '', open: '', close: '' }); syncHours(x); touch(x); renderHours();
+  }
+  else if (t.dataset.oday) {
+    const r = x.hours[+t.closest('.oh').dataset.i], d = +t.dataset.oday, days = safeDays(r.days);
+    const next = days.includes(d) ? days.filter(v => v !== d) : [...days, d];
+    r.days = next.length ? daysCSV(next) : ''; syncHours(x); touch(x); renderHours();
+  }
+  else if (t.dataset.rmo) { x.hours.splice(+t.dataset.rmo, 1); syncHours(x); touch(x); renderHours(); }
+  else if (t.id === 'hoursReset') { x.hours = []; x.row.hours = ''; touch(x); renderHours(); }
   else if (t.id === 'addMenu') { x.menu.push(newMenu(x.menu[x.menu.length - 1])); touch(x); renderMenu(); $(`.mi[data-i="${x.menu.length - 1}"] [data-m="drink"]`)?.focus(); }
   else if (t.dataset.rmm) { x.menu.splice(+t.dataset.rmm, 1); touch(x); renderMenu(); renderHHs(); }
   else if (t.dataset.day || t.dataset.qd) {

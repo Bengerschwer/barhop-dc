@@ -14,7 +14,7 @@ for (const b of bars) if (b.status === 'live' && !b.hh.length && !b.menu.length)
 
 const live = bars.filter(b => b.status === 'live');
 const errors = problems.filter(p => p.level === 'error').length;
-const summary = `${bars.length} bars (${live.length} live, ${bars.length - live.length} hidden), ${bars.reduce((n, b) => n + b.hh.length, 0)} happy hour deals, ${bars.reduce((n, b) => n + b.menu.length, 0)} regular prices. ${errors ? errors + ' error(s): fix them and push again.' : 'Data looks good.'}`;
+const summary = `${bars.length} bars (${live.length} live, ${bars.length - live.length} hidden), ${bars.reduce((n, b) => n + b.hh.length, 0)} happy hour deals, ${bars.reduce((n, b) => n + b.menu.length, 0)} regular prices, ${bars.filter(b => b.hours.length).length} with opening hours. ${errors ? errors + ' error(s): fix them and push again.' : 'Data looks good.'}`;
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Barhop data check\n${summary}\n`);
 process.exit(errors ? 1 : 0);

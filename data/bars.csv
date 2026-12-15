@@ -1,5 +1,5 @@
-id,name,address,lat,lng,neighborhood,website,notes,status,last_checked
-il-canale,il Canale,1065 31st St NW,38.904485,-77.061022,Georgetown,,,live,2026-12-13
-the-tombs,The Tombs,1226 36th St NW,38.906019,-77.070419,Georgetown,,,live,2026-12-13
-sushseria,Susheria,3287 M St NW,38.902748,-77.061402,Georgetown,,,live,2026-12-13
-billy-hicks,Billy Hicks Georgetown,3277 M St NW,38.905272,-77.065332,Georgetown,,,live,2026-12-13
+id,name,address,lat,lng,neighborhood,hours,website,notes,status,last_checked
+il-canale,il Canale,1065 31st St NW,38.904485,-77.061022,Georgetown,,,,live,2026-12-13
+the-tombs,The Tombs,1226 36th St NW,38.906019,-77.070419,Georgetown,,,,live,2026-12-13
+sushseria,Susheria,3287 M St NW,38.902748,-77.061402,Georgetown,,,,live,2026-12-13
+billy-hicks,Billy Hicks Georgetown,3277 M St NW,38.905272,-77.065332,Georgetown,,,,live,2026-12-13
