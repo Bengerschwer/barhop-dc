@@ -4,13 +4,19 @@ Read this before working on the repo. It is the handoff from the session that bu
 
 ## What this is
 
-A beta, tested with friends in Washington, DC: a map of bars where each pin shows a drink-category emoji and a price (🍺 $4). Coral pins = happy hour on now, cream = later today. Tapping a pin shows the bar: drinks with happy hour and usual prices, the weekly schedule, Directions (Apple Maps on iPhone) and a Reviews link (Google Maps search). Testers install it on iPhone with Share › Add to Home Screen.
+A beta, tested with friends in Washington, DC: a map of bars where each pin shows a drink-category emoji and a price (🍺 $4).
+
+- **Pin colors:** coral = happy hour on now, cream = the bar's regular price, dark with a coral outline = happy hour later today.
+- **Map filters:** a "Happy hours only" switch pinned at the start of the drink-type chip row, and a price slider ($2–$20, far right = any price) on its own row below. The filter, switch and slider persist in localStorage.
+- **Bar details:** tapping a pin shows the bar: happy hour drinks with usual prices crossed out, regular prices, the weekly schedule, Directions (Apple Maps on iPhone) and a Reviews link (Google Maps search).
+
+Testers install it on iPhone with Share › Add to Home Screen.
 
 - App: https://bengerschwer.github.io/barhop-dc/ (team view with hidden bars: `?preview`)
 - Data editor for the team: https://bengerschwer.github.io/barhop-dc/editor/
 - Team guide with screenshots: `docs/adding-happy-hours.md`
 
-The team enters happy hours by hand, mostly in the editor. Bars don't have accounts yet.
+The team enters prices and happy hours by hand, mostly in the editor. Bars don't have accounts yet.
 
 ## Product vision (from the founders)
 
@@ -21,14 +27,23 @@ An earlier interactive prototype covered the bar side: price steppers, one-tap "
 ## How it works
 
 - **No backend and no build dependencies.** A static site on GitHub Pages: plain ES modules, Leaflet 1.9.4 vendored in `app/vendor/leaflet/`. Node 18+ only for the scripts. Keep it dependency-free unless there's a strong reason.
-- **Data** is two CSV files: `data/bars.csv` (one row per bar, `lat`/`lng` required) and `data/happy_hours.csv` (one row per drink deal, joined by `bar_id`). The column guide is in the README.
-- **`app/js/data.js` is the single source of truth for data rules**: CSV parsing and writing, and lenient parsing of days ("Mon-Fri", "Sun-Thu", "Daily"), times ("4pm", "16:00", "close" = 2 AM, overnight windows) and prices ("$5", "$2 off", "50% off", "half price"). The app, the editor and `scripts/validate.mjs` (CI) all import it, so a rule change applies everywhere at once. Rows with errors are skipped by the app; CI fails on errors.
+- **Data** is three CSV files, joined by `bar_id`. The column guide is in the README.
+  - `data/bars.csv`: one row per bar, `lat`/`lng` required.
+  - `data/menu.csv`: regular prices, one row per drink, plain prices only. Added Dec 2026. The app, editor and validator treat a missing file as empty.
+  - `data/happy_hours.csv`: one row per drink deal.
+- **`app/js/data.js` is the single source of truth for data rules**: CSV parsing and writing, and lenient parsing of days ("Mon-Fri", "Sun-Thu", "Daily"), times ("4pm", "16:00", "close" = 2 AM, overnight windows), prices ("$5", "$2 off", "50% off", "half price") and categories (`normCategory`, with aliases). The app, the editor and `scripts/validate.mjs` (CI) all import it, so a rule change applies everywhere at once. Rows with errors are skipped by the app; CI fails on errors.
+- **Which price a pin shows** is `pick(bar, t, {cat, hhOnly, max})` in `data.js`:
+  1. the cheapest happy hour on now;
+  2. else, unless `hhOnly`, the cheapest regular price;
+  3. else the next happy hour later today.
+
+  `effPrice` turns "$2 off" or "50% off" into a real price when the usual price is known. With a price limit, deals with no computable price are left out. A happy hour row with an empty `regular_price` borrows the `menu.csv` price of the same drink name (case-insensitive), in `buildModel`.
 - **Times are DC time** (`CONFIG.timeZone` = America/New_York in `app/js/config.js`), whatever the phone's zone.
 - **Deploy:** every push to `main` runs `.github/workflows/publish.yml`: validate → `scripts/build.mjs` (copies `app/` and `data/` into `_site/`, writes `data/version.json`, stamps the commit into `sw.js`) → Pages. Bad data never deploys; testers keep the last good version.
 - **Live updates:** the app polls `data/version.json` on open, on return to foreground and every 60 s, and reloads the CSVs when the sha changes. The service worker (`app/sw.js`) is network-first with a cache fallback, and skips `/editor/`.
 - **Editor** (`app/editor/index.html`, `app/js/editor.js`):
   - **Auth:** talks to the GitHub REST API from the browser using the user's own token, stored in localStorage.
-  - **Publish:** one atomic commit through the Git Data API: ref → commit → tree with both CSVs → commit → PATCH ref with `force: false`.
+  - **Publish:** one atomic commit through the Git Data API: ref → commit → tree with the CSVs → commit → PATCH ref with `force: false`. `menu.csv` is only written when it changes, so it isn't created just for a header.
   - **Concurrent edits:** before committing it refetches HEAD and applies only this user's changed bars on top (`merge()`, tracked in `S.dirty`). It retries on 422, so teammates editing different bars don't overwrite each other.
   - **Drafts:** unpublished edits survive reloads (localStorage `bh-ed-draft`).
   - **Startup diagnostics:** an inline script in `index.html` shows a reason, or a checklist after 12 s, if the module fails to start. GitHub calls time out after 20 s with a readable error.
@@ -45,7 +60,10 @@ An earlier interactive prototype covered the bar side: price steppers, one-tap "
 - **GitHub tokens:** the repo owner can use a fine-grained token with Contents: Read and write. The editor links to a pre-filled form (`?name=…&expires_in=90&contents=write&target_name=<owner>`). Repository permissions only show after choosing "Only select repositories". **Collaborators can't use fine-grained tokens on another user's personal repo** (a documented GitHub limitation), so they use a classic token with only `public_repo`. If the repo moves to an organization, fine-grained tokens work for everyone.
 - **The repo is public** (free Pages), so everything in `data/` is public. Never commit tokens. Keep personal details out of commits and docs.
 - **Don't invent real-world data.** Never add made-up happy hours for real bars. Examples must be obviously fictional ("Example: …", status `hidden`).
-- **Category `any`** ("All drinks") matches every drink filter in the app.
+- **Categories:** `beer`, `cocktail`, `wine`, `seltzer`, `spirit`, `na` (non-alcoholic) and `any`. Seltzer and non-alcoholic were added in Dec 2026.
+  - **`any`** ("All drinks", a deal on everything) matches every drink filter except non-alcoholic.
+  - **`na` under the "All drinks" filter:** non-alcoholic prices only headline a pin when the bar has nothing else, so a $3 soda never looks like the bar's drink price.
+- **Fixed clocks freeze Leaflet animations.** Playwright's `clock.setFixedTime` stops `Date` advancing, so Leaflet's pan animation (fitBounds) never finishes and pins look off-center in screenshots. Use `clock.setSystemTime` for map screenshots.
 
 ## Working on it
 
@@ -69,7 +87,7 @@ npm run build   # build _site/ (gitignored)
 
 ## Status at handoff (Dec 2026)
 
-- **Live:** 4 Georgetown bars entered by the team through the editor. The sample bars have been removed.
+- **Live:** 4 Georgetown bars entered by the team through the editor. The sample bars have been removed. No regular prices entered yet. Billy Hicks' "High Noons" deal is filed as `any` and would fit the new `seltzer` category; that's the team's call.
 - **Open report:** once, the editor stuck on "Loading"; the cause couldn't be reproduced. The diagnostics above were added so the page now says what's wrong.
 - **Ideas not built yet:**
   - degrees-minutes-seconds coordinates

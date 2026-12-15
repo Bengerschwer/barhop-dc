@@ -1,20 +1,20 @@
-// Checks data/bars.csv and data/happy_hours.csv with the same rules the app uses.
+// Checks data/bars.csv, data/happy_hours.csv and data/menu.csv with the same rules the app uses.
 // Errors stop the deploy (testers keep the last good version); warnings don't.
-import { readFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, appendFileSync, existsSync } from 'node:fs';
 import { buildModel } from '../app/js/data.js';
 
-const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const { bars, problems } = buildModel(read('data/bars.csv'), read('data/happy_hours.csv'));
+const read = f => { const u = new URL('../' + f, import.meta.url); return existsSync(u) ? readFileSync(u, 'utf8') : ''; };
+const { bars, problems } = buildModel(read('data/bars.csv'), read('data/happy_hours.csv'), read('data/menu.csv'));
 const inCI = !!process.env.GITHUB_ACTIONS;
 
 for (const p of problems) {
   console.log(inCI ? `::${p.level} file=${p.file},line=${p.line}::${p.msg}` : `${p.level === 'error' ? 'ERROR' : 'warning'}  ${p.file}:${p.line}  ${p.msg}`);
 }
-for (const b of bars) if (b.status === 'live' && !b.hh.length) console.log(`${inCI ? '::warning::' : 'warning  '}${b.name} is live but has no happy hours`);
+for (const b of bars) if (b.status === 'live' && !b.hh.length && !b.menu.length) console.log(`${inCI ? '::warning::' : 'warning  '}${b.name} is live but has no prices yet`);
 
 const live = bars.filter(b => b.status === 'live');
 const errors = problems.filter(p => p.level === 'error').length;
-const summary = `${bars.length} bars (${live.length} live, ${bars.length - live.length} hidden), ${bars.reduce((n, b) => n + b.hh.length, 0)} happy hour deals. ${errors ? errors + ' error(s): fix them and push again.' : 'Data looks good.'}`;
+const summary = `${bars.length} bars (${live.length} live, ${bars.length - live.length} hidden), ${bars.reduce((n, b) => n + b.hh.length, 0)} happy hour deals, ${bars.reduce((n, b) => n + b.menu.length, 0)} regular prices. ${errors ? errors + ' error(s): fix them and push again.' : 'Data looks good.'}`;
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Barhop data check\n${summary}\n`);
 process.exit(errors ? 1 : 0);

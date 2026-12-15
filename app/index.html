@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Barhop DC</title>
-<meta name="description" content="Happy hours near you in Washington, DC, on a live map.">
+<meta name="description" content="Drink prices and happy hours near you in Washington, DC, on a live map.">
 <meta name="theme-color" content="#170d13">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div id="map" role="application" aria-label="Map of happy hours"></div>
+<div id="map" role="application" aria-label="Map of bars and drink prices"></div>
 
 <header class="top">
   <div class="bar">
@@ -31,12 +31,17 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" class="fill"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
     </button>
   </div>
-  <div class="chips" id="filters" role="group" aria-label="Drink type"></div>
+  <div class="chips">
+    <span class="pinned"><button class="tog" id="hhOnly" role="switch" aria-checked="false"><i aria-hidden="true"></i>Happy hours only</button></span>
+    <div class="cats" id="filters" role="group" aria-label="Drink type"></div>
+  </div>
+  <label class="price" id="priceCtl"><span id="maxLabel">Any price</span>
+    <input type="range" id="max" min="2" max="21" step="1" value="21" aria-label="Highest price"></label>
 </header>
 
-<section id="sheet" class="peek" aria-label="Happy hours list">
+<section id="sheet" class="peek" aria-label="Bars and prices">
   <button class="handle" id="handle" aria-label="Show more of the list"><i></i></button>
-  <div id="sheetBody" aria-live="polite"><p class="loading">Loading happy hours…</p></div>
+  <div id="sheetBody" aria-live="polite"><p class="loading">Loading prices…</p></div>
 </section>
 
 <div class="dlg" id="whenDlg" role="dialog" aria-modal="true" aria-labelledby="whenTitle" hidden>
@@ -48,7 +53,7 @@
     </label>
     <div class="dlgacts">
       <button class="btn alt" id="whenNow">Right now</button>
-      <button class="btn" id="whenApply">Show happy hours</button>
+      <button class="btn" id="whenApply">Show prices</button>
     </div>
   </div>
 </div>

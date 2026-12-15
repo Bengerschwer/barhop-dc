@@ -1,7 +1,7 @@
 {
   "name": "Barhop DC",
   "short_name": "Barhop",
-  "description": "Happy hours near you in Washington, DC, on a live map.",
+  "description": "Drink prices and happy hours near you in Washington, DC, on a live map.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

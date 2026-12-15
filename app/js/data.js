@@ -1,4 +1,4 @@
-// Shared data rules for Barhop: CSV parsing, happy hour parsing and validation.
+// Shared data rules for Barhop: CSV parsing, happy hour and regular price parsing, validation.
 // Used by the app, the editor (browser) and scripts/validate.mjs (Node), so the
 // rules that check data in CI are exactly the rules the app uses to show it.
 
@@ -6,13 +6,16 @@ export const CATS = {
   beer: { emoji: '🍺', label: 'Beer' },
   cocktail: { emoji: '🍸', label: 'Cocktails' },
   wine: { emoji: '🍷', label: 'Wine' },
+  seltzer: { emoji: '🫧', label: 'Seltzer' },
   spirit: { emoji: '🥃', label: 'Shots & spirits' },
+  na: { emoji: '🥤', label: 'Non-alcoholic' },
   any: { emoji: '🍻', label: 'All drinks' },
 };
-export const FILTER_CATS = ['beer', 'cocktail', 'wine', 'spirit'];
+export const FILTER_CATS = ['beer', 'cocktail', 'wine', 'seltzer', 'spirit', 'na'];
 
 export const BAR_COLUMNS = ['id', 'name', 'address', 'lat', 'lng', 'neighborhood', 'website', 'notes', 'status', 'last_checked'];
 export const HH_COLUMNS = ['bar_id', 'days', 'start', 'end', 'category', 'drink', 'price', 'regular_price', 'notes'];
+export const MENU_COLUMNS = ['bar_id', 'category', 'drink', 'price', 'notes'];
 
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -162,12 +165,14 @@ export const money = v => '$' + (Number.isInteger(+v) ? +v : (+v).toFixed(2));
 export function normCategory(s) {
   const t = String(s || '').toLowerCase().trim();
   if (!t) throw new Error('category is empty');
-  if (/^(beers?|drafts?|draughts?|pints?|cans?|bottles? of beer)$/.test(t)) return 'beer';
+  if (/^(beers?|drafts?|draughts?|pints?|cans?|bottles? of beer|(hard )?ciders?)$/.test(t)) return 'beer';
   if (/^(cocktails?|mixed drinks?|margaritas?|martinis?)$/.test(t)) return 'cocktail';
   if (/^(wines?|red|white|ros[eé]|prosecco|bubbles)$/.test(t)) return 'wine';
   if (/^(spirits?|shots?|rails?|liquor|well|wells|whisk(e)?y|tequila)$/.test(t)) return 'spirit';
+  if (/^((hard |spiked )?seltzers?|white claws?|high noons?|truly)$/.test(t)) return 'seltzer';
+  if (/^(na|n\/a|non[- ]?alcoholic|na beers?|mocktails?|zero[- ]proof|alcohol[- ]free|spirit[- ]free|soft drinks?|sodas?)$/.test(t)) return 'na';
   if (/^(any|all|all drinks|drinks|everything)$/.test(t)) return 'any';
-  throw new Error(`unknown category "${s}" (use beer, cocktail, wine, spirit or any)`);
+  throw new Error(`unknown category "${s}" (use beer, cocktail, wine, seltzer, spirit, na or any)`);
 }
 
 /* ---------- model ---------- */
@@ -180,15 +185,16 @@ export function slugify(s) {
 // DC and nearby: warn when a pin lands far away (usually swapped lat/lng)
 const AREA = { minLat: 38.6, maxLat: 39.2, minLng: -77.5, maxLng: -76.7 };
 
-// Turns the two CSV files into bars with parsed happy hours, plus a list of problems.
+// Turns the CSV files into bars with parsed happy hours and regular prices, plus a list of problems.
 // Rows with errors are skipped so one typo never blanks the map.
-export function buildModel(barsCSV, hhCSV) {
+export function buildModel(barsCSV, hhCSV, menuCSV = '') {
   const problems = [];
   const err = (file, line, msg) => problems.push({ level: 'error', file, line, msg });
   const warn = (file, line, msg) => problems.push({ level: 'warning', file, line, msg });
-  const B = parseCSV(barsCSV), H = parseCSV(hhCSV);
+  const B = parseCSV(barsCSV), H = parseCSV(hhCSV), M = parseCSV(menuCSV);
   for (const c of ['id', 'name', 'lat', 'lng']) if (B.headers.length && !B.headers.includes(c)) err('data/bars.csv', 1, `missing column "${c}"`);
   for (const c of ['bar_id', 'days', 'start', 'end', 'category', 'price']) if (H.headers.length && !H.headers.includes(c)) err('data/happy_hours.csv', 1, `missing column "${c}"`);
+  for (const c of ['bar_id', 'category', 'price']) if (M.headers.length && !M.headers.includes(c)) err('data/menu.csv', 1, `missing column "${c}"`);
 
   const bars = [], byId = new Map();
   for (const r of B.records) {
@@ -203,7 +209,7 @@ export function buildModel(barsCSV, hhCSV) {
     const status = (r.status || 'live').toLowerCase();
     if (!['live', 'hidden'].includes(status)) warn(F, L, `"${r.name}" status "${r.status}" should be live or hidden; treating it as live`);
     if (r.last_checked && !/^\d{4}-\d{2}-\d{2}$/.test(r.last_checked)) warn(F, L, `"${r.name}" last_checked should look like 2026-12-13`);
-    const bar = { ...r, lat, lng, status: status === 'hidden' ? 'hidden' : 'live', hh: [] };
+    const bar = { ...r, lat, lng, status: status === 'hidden' ? 'hidden' : 'live', hh: [], menu: [] };
     bars.push(bar); byId.set(r.id, bar);
   }
   for (const r of H.records) {
@@ -226,8 +232,25 @@ export function buildModel(barsCSV, hhCSV) {
       bar.hh.push(h);
     } catch (e) { err(F, L, `${bar.name}: ${e.message}`); }
   }
+  for (const r of M.records) {
+    const F = 'data/menu.csv', L = r._line;
+    const bar = byId.get(r.bar_id);
+    if (!bar) { err(F, L, r.bar_id ? `bar_id "${r.bar_id}" is not in bars.csv` : 'bar_id is empty'); continue; }
+    try {
+      const p = parsePrice(r.price);
+      if (p.kind !== 'fixed') throw new Error(`regular price "${r.price}" should be a plain price like $8`);
+      bar.menu.push({ ...r, cat: normCategory(r.category), price: p.value });
+    } catch (e) { err(F, L, `${bar.name}: ${e.message}`); }
+  }
+  // A happy hour drink with no usual price takes it from the regular menu when the names match.
+  for (const bar of bars) for (const h of bar.hh) {
+    if (h.reg || !h.drink) continue;
+    const m = bar.menu.find(x => sameDrink(x.drink, h.drink));
+    if (m) h.reg = { kind: 'fixed', value: m.price, short: money(m.price), long: money(m.price) };
+  }
   return { bars, problems };
 }
+const sameDrink = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /* ---------- time logic ---------- */
 
@@ -237,20 +260,50 @@ export function isOn(h, t) {
   return (h.days.includes(t.day) && t.min >= h.start) || (h.days.includes((t.day + 6) % 7) && t.min < h.end);
 }
 export const laterToday = (h, t) => h.days.includes(t.day) && h.start > t.min && !isOn(h, t);
-export const matches = (h, f) => f === 'all' || h.cat === f || h.cat === 'any';
+// "All drinks" deals count for every drink filter except non-alcoholic.
+export const matches = (x, f) => f === 'all' || x.cat === f || (x.cat === 'any' && f !== 'na');
 
-const priceRank = d => d.kind === 'fixed' ? d.value : d.kind === 'off' ? 100 - d.value : d.kind === 'pct' ? 200 - d.value : 300;
-export const byPrice = (a, b) => priceRank(a.deal) - priceRank(b.deal);
-
-// What a bar's pin shows at time t for filter f: the best deal on now, else the next one today.
-export function headline(bar, t, f) {
-  const hh = bar.hh.filter(h => matches(h, f));
-  const now = hh.filter(h => isOn(h, t)).sort(byPrice);
-  if (now.length) return { h: now[0], state: 'now' };
-  const later = hh.filter(h => laterToday(h, t)).sort((a, b) => a.start - b.start || byPrice(a, b));
-  if (later.length) return { h: later[0], state: 'later' };
+// The price a customer actually pays for a happy hour deal, when it can be worked out:
+// "$5" is $5; "$2 off" or "50% off" need the usual price. Null for BOGO or unknown usual prices.
+export function effPrice(h) {
+  const d = h.deal, r = h.reg && h.reg.value;
+  if (d.kind === 'fixed') return d.value;
+  if (d.kind === 'off' && r) return Math.max(0, Math.round((r - d.value) * 100) / 100);
+  if (d.kind === 'pct' && r) return Math.round(r * (1 - d.value / 100) * 100) / 100;
   return null;
 }
+const priceRank = d => d.kind === 'fixed' ? d.value : d.kind === 'off' ? 100 - d.value : d.kind === 'pct' ? 200 - d.value : 300;
+export const byPrice = (a, b) => (effPrice(a) ?? 1000 + priceRank(a.deal)) - (effPrice(b) ?? 1000 + priceRank(b.deal));
+
+// One thing a bar offers right now: a happy hour deal (on now or later today) or a regular price.
+// price = what you pay (null if unknown); short = pin text; long = list text.
+const hhOffer = (h, state) => { const p = effPrice(h); return { type: 'hh', state, item: h, price: p, short: p != null ? money(p) : h.deal.short, long: h.deal.long }; };
+const menuOffer = m => ({ type: 'menu', state: 'regular', item: m, price: m.price, short: money(m.price), long: money(m.price) });
+const byOffer = (a, b) => (a.price ?? 1000) - (b.price ?? 1000) || (a.type === 'hh' && b.type === 'hh' ? byPrice(a.item, b.item) : 0);
+
+// What a bar's pin shows at time t. Options: cat (drink filter), hhOnly, max (price limit, null = any).
+// Order: a happy hour on now beats a regular price, which beats a happy hour later today.
+// With a price limit, only drinks with a known price at or under it count.
+export function pick(bar, t, { cat = 'all', hhOnly = false, max = null } = {}) {
+  // Under "All drinks" a $3 soda shouldn't headline a bar: non-alcoholic drinks only show when nothing else does.
+  if (cat === 'all') return pickIn(bar, t, x => x.cat !== 'na', hhOnly, max) || pickIn(bar, t, x => x.cat === 'na', hhOnly, max);
+  return pickIn(bar, t, x => matches(x, cat), hhOnly, max);
+}
+function pickIn(bar, t, ok, hhOnly, max) {
+  const okPrice = o => max == null || (o.price != null && o.price <= max + 1e-9);
+  const hh = bar.hh.filter(ok);
+  const now = hh.filter(h => isOn(h, t)).map(h => hhOffer(h, 'now')).filter(okPrice).sort(byOffer);
+  if (now.length) return now[0];
+  if (!hhOnly) {
+    const reg = bar.menu.filter(ok).map(menuOffer).filter(okPrice).sort(byOffer);
+    if (reg.length) return reg[0];
+  }
+  const later = hh.filter(h => laterToday(h, t)).map(h => hhOffer(h, 'later')).filter(okPrice)
+    .sort((a, b) => a.item.start - b.item.start || byOffer(a, b));
+  return later[0] || null;
+}
+// The next happy hour starting later today (for "Happy hour from 4 PM" notes).
+export const nextHH = (bar, t, cat = 'all') => bar.hh.filter(h => matches(h, cat) && laterToday(h, t)).sort((a, b) => a.start - b.start)[0] || null;
 
 export function localDateISO(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

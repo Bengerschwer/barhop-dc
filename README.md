@@ -1,6 +1,14 @@
 # Barhop DC (beta)
 
-A live map of happy hours in Washington, DC. Each pin shows a drink emoji and a price. Coral pins are on now; cream pins start later today. Testers open one link and add the app to their iPhone Home Screen. When the team adds or changes a happy hour, testers see it within a minute or two, with no app update.
+A live map of drink prices and happy hours in Washington, DC. Each pin shows a drink emoji and a price:
+
+- **coral** pins are a happy hour on now
+- **cream** pins are the bar's regular price
+- **outlined** pins are a happy hour starting later today
+
+At the top of the map, testers pick a drink type (beer, cocktails, wine, seltzer, shots and spirits, non-alcoholic). They can also switch on **Happy hours only**, or slide the **price** down to see only drinks under, say, $8.
+
+Testers open one link and add the app to their iPhone Home Screen. When the team adds or changes a price, testers see it within a minute or two, with no app update.
 
 - **The app** (for testers): `https://<your-github-name>.github.io/barhop-dc/`
 - **Team preview** (also shows bars marked Hidden): `…/barhop-dc/?preview`
@@ -10,6 +18,7 @@ A live map of happy hours in Washington, DC. Each pin shows a drink emoji and a 
 
 ```
 data/bars.csv            one row per bar: name, location, neighborhood…
+data/menu.csv            regular prices: one row per drink, any time
 data/happy_hours.csv     one row per deal: bar, days, times, drink type, price
         │
         ▼  every push to main (or "Publish to testers" in the editor)
@@ -20,7 +29,7 @@ GitHub Actions: checks the data ──► builds the site ──► GitHub Pages
                                          when the app opens and every minute
 ```
 
-There is no server or database. The happy hours live in two CSV files in this repository, so every change is saved in the history and can be undone.
+There is no server or database. The prices live in three CSV files in this repository, so every change is saved in the history and can be undone.
 
 ## One-time setup
 
@@ -42,16 +51,18 @@ git remote add origin https://github.com/<your-github-name>/barhop-dc.git
 git push -u origin main
 ```
 
-## Adding happy hours
+## Adding bars and prices
 
-**Step-by-step guide with screenshots:** [docs/adding-happy-hours.md](docs/adding-happy-hours.md). It covers precise locations, happy hour times and full drink menus.
+**Step-by-step guide with screenshots:** [docs/adding-happy-hours.md](docs/adding-happy-hours.md). It covers precise locations, regular prices, happy hour times and full drink menus.
 
 ### With the editor (easiest, works on a phone)
 
 1. Open `…/barhop-dc/editor/`.
 2. The first time on each device, connect a GitHub token. The editor walks you through it. In short: open [this pre-filled token page](https://github.com/settings/personal-access-tokens/new?name=Barhop+editor&description=Lets+the+Barhop+data+editor+publish+happy+hours&expires_in=90&contents=write), which sets **Contents: Read and write** for you. Under **Repository access**, pick **Only select repositories** and choose this repository, then click **Generate token**. Teammates who are collaborators (not the owner) use a classic token with only the **public_repo** scope instead. The token stays in that browser only.
-3. Click **+ Add bar**, search for the bar by name or address (or tap the map), then add one card per deal. New cards copy the days and times of the card above, so a "$4 drafts, $6 wine, $7 cocktails, 4–7 PM" happy hour takes three quick cards.
-4. Press **Publish to testers.** That makes one commit to `data/`. GitHub checks it and redeploys, and testers see it about a minute later.
+3. Click **+ Add bar** and search for the bar by name or address (or tap the map).
+4. Under **Regular prices**, add a few typical drinks with their everyday price.
+5. Under **Happy hour deals**, add one card per deal. New cards copy the days and times of the card above, so a "$4 drafts, $6 wine, $7 cocktails, 4–7 PM" happy hour takes three quick cards.
+6. Press **Publish to testers.** That makes one commit to `data/`. GitHub checks it and redeploys, and testers see it about a minute later.
 
 Unpublished edits are saved on your device, so closing the tab doesn't lose them. If two people publish at the same time, each person's bars are merged in; nobody overwrites the other.
 
@@ -59,7 +70,7 @@ Use **Hidden** for a bar you're still checking. It shows at `/?preview` for the 
 
 ### By editing the CSV files
 
-You can also edit `data/bars.csv` and `data/happy_hours.csv` directly on GitHub (pencil icon), or in Google Sheets or Excel and upload them back. Download them as CSV and keep the header row.
+You can also edit `data/bars.csv`, `data/menu.csv` and `data/happy_hours.csv` directly on GitHub (pencil icon), or in Google Sheets or Excel and upload them back. Download them as CSV and keep the header row.
 
 **data/bars.csv**
 
@@ -73,7 +84,17 @@ You can also edit `data/bars.csv` and `data/happy_hours.csv` directly on GitHub 
 | website | | `https://…` | website or Instagram |
 | notes | | `Bar seating only` | shown to testers |
 | status | | `live` or `hidden` | blank means live |
-| last_checked | | `2026-12-13` | when someone last confirmed the happy hours; shown to testers |
+| last_checked | | `2026-12-13` | when someone last confirmed the prices; shown to testers |
+
+**data/menu.csv** (regular prices, one row per drink)
+
+| column | required | examples |
+|---|---|---|
+| bar_id | yes | the bar's `id` |
+| category | yes | see the categories below |
+| drink | | `Miller Lite`, `House red`, `Old Fashioned`; blank means the whole category, like "drafts" |
+| price | yes | `$8`, `8.50`: a plain price |
+| notes | | `16 oz`, `Can` |
 
 **data/happy_hours.csv** (one row per deal)
 
@@ -83,13 +104,32 @@ You can also edit `data/bars.csv` and `data/happy_hours.csv` directly on GitHub 
 | days | yes | `Mon-Fri`, `Daily`, `Weekends`, `Tue-Thu`, `Mon, Wed, Fri`, `Fri-Sun` |
 | start | yes | `4pm`, `4:30pm`, `16:00` (a bare `4` means 4 PM) |
 | end | yes | `7pm`, `1am`, `close` (close counts as 2 AM; times past midnight carry over to the next day) |
-| category | yes | `beer`, `cocktail`, `wine`, `spirit` (shots, rails, whiskey), `any` (all drinks) |
+| category | yes | see the categories below |
 | drink | | `Coors Light`, `Mojito`, `Rail drinks`; leave blank for the whole category |
 | price | yes | `$5`, `$5.50`, `$2 off`, `50% off`, `half price` |
-| regular_price | | `$8` (shown crossed out) |
+| regular_price | | `$8`, shown crossed out. Leave it blank when `menu.csv` has the same drink name for this bar: the app uses that price. |
 | notes | | `Drafts only` |
 
+**Categories** (the `category` column in both files)
+
+| category | shows as | also accepted |
+|---|---|---|
+| `beer` | 🍺 Beer | drafts, pints, cans, cider |
+| `cocktail` | 🍸 Cocktails | mixed drinks, margaritas, martinis |
+| `wine` | 🍷 Wine | red, white, rosé, prosecco |
+| `seltzer` | 🫧 Seltzer | hard seltzer, White Claw, High Noon, Truly |
+| `spirit` | 🥃 Shots & spirits | shots, rails, well, whiskey, tequila |
+| `na` | 🥤 Non-alcoholic | non-alcoholic, NA beer, mocktail, zero proof, soda |
+| `any` | 🍻 All drinks | all, everything. Matches every drink filter except non-alcoholic. |
+
 All times are DC time, whatever time zone a tester's phone is set to.
+
+**What a pin shows.** For each bar the app picks one price, in this order:
+1. The cheapest happy hour drink on now (coral pin).
+2. Otherwise the cheapest regular price (cream pin), unless **Happy hours only** is on.
+3. Otherwise the next happy hour starting later today (outlined pin).
+
+Only drinks matching the chosen drink type and under the price slider count. Under **All drinks**, non-alcoholic prices only show when a bar has nothing else listed. Deals like `$2 off` or `half price` count as the price you'd pay when the usual price is known. Without a usual price, they're left out once the price slider is used.
 
 If a row has a mistake, the **Publish app** run fails with a red ❌ on the commit. The **Actions** tab names the file, line and problem, and testers keep the last good version until it's fixed. To check before pushing, run `npm run check`.
 
@@ -106,7 +146,7 @@ It opens full-screen like a regular app and shows a tip about adding it to the H
 
 ## How testers get updates
 
-- The app checks `data/version.json` when it opens, whenever it comes back to the foreground, and every minute while it's open. When the data changes, it reloads and shows "Happy hours updated".
+- The app checks `data/version.json` when it opens, whenever it comes back to the foreground, and every minute while it's open. When the data changes, it reloads and shows "Prices updated".
 - App code updates (anything in `app/`) reach testers the next time they open the app.
 - It works offline with the last data it downloaded. Map tiles need a connection.
 
@@ -126,13 +166,13 @@ Then open http://localhost:8080 (team view: http://localhost:8080/?preview). Edi
 app/                   the website (copied to GitHub Pages as-is)
   index.html           tester app
   editor/index.html    data editor for the team
-  js/data.js           CSV, day, time and price rules, shared by app, editor and checks
-  js/app.js            map, list, bar details, "when are you going" picker
+  js/data.js           CSV, day, time, price and category rules, and which price a pin shows; shared by app, editor and checks
+  js/app.js            map, filters, list, bar details, "when are you going" picker
   js/editor.js         editor and publish-to-GitHub logic
   js/config.js         city, time zone, map center, repository
   sw.js, manifest.webmanifest, icons/   Home Screen app and offline support
   vendor/leaflet/      map library (Leaflet 1.9.4, BSD-2-Clause)
-data/                  the happy hours (edit these)
+data/                  bars, regular prices and happy hours (edit these)
 scripts/               validate.mjs (data check), build.mjs, serve.mjs (local preview)
 .github/workflows/     publish.yml (check + deploy on push), check.yml (check pull requests)
 ```

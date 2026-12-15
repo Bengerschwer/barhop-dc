@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { CATS, FILTER_CATS, DAYS, DAY_NAMES, buildModel, headline, isOn, laterToday, matches, byPrice, daysLabel, timeLabel } from './data.js';
+import { CATS, FILTER_CATS, DAYS, DAY_NAMES, buildModel, pick, nextHH, effPrice, isOn, laterToday, byPrice, daysLabel, timeLabel, money } from './data.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,8 +9,16 @@ const PREVIEW = new URLSearchParams(location.search).has('preview'); // team vie
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 
-const S = { bars: [], filter: store.get('bh-filter', 'all'), sort: 'price', sel: null, when: null, me: null, version: null, loaded: false, firstFit: true };
+// Price slider: $2 to $20 in $1 steps; the far right end means no limit.
+const MAX_MIN = 2, MAX_ANY = 21;
+const S = {
+  bars: [], filter: store.get('bh-filter', 'all'), hhOnly: store.get('bh-hhonly', false) === true, max: store.get('bh-max', null),
+  sort: 'price', sel: null, when: null, me: null, version: null, loaded: false, firstFit: true,
+};
 if (!['all', ...FILTER_CATS].includes(S.filter)) S.filter = 'all';
+if (!(Number.isInteger(S.max) && S.max >= MAX_MIN && S.max < MAX_ANY)) S.max = null;
+const opts = () => ({ cat: S.filter, hhOnly: S.hhOnly, max: S.max });
+const filtering = () => S.filter !== 'all' || S.hhOnly || S.max != null;
 
 /* ---------- time in the city ---------- */
 const fmtCity = new Intl.DateTimeFormat('en-US', { timeZone: CONFIG.timeZone, weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
@@ -35,14 +43,15 @@ function miles(b) {
 const distLabel = b => { const m = miles(b); return m == null ? '' : m < 0.1 ? 'nearby' : m.toFixed(1) + ' mi'; };
 
 /* ---------- data loading (fresh on open, on return to the app, and every minute) ---------- */
-async function fetchText(path) {
+async function fetchText(path, optional) {
   const r = await fetch(path + '?v=' + Date.now(), { cache: 'no-store' });
+  if (optional && r.status === 404) return '';
   if (!r.ok) throw new Error(path + ' ' + r.status);
   return r.text();
 }
 async function loadData() {
-  const [b, h] = await Promise.all([fetchText('data/bars.csv'), fetchText('data/happy_hours.csv')]);
-  const m = buildModel(b, h);
+  const [b, h, menu] = await Promise.all([fetchText('data/bars.csv'), fetchText('data/happy_hours.csv'), fetchText('data/menu.csv', true).catch(() => '')]);
+  const m = buildModel(b, h, menu);
   if (m.problems.length) console.warn('Data problems', m.problems);
   S.bars = m.bars.filter(x => PREVIEW || x.status === 'live');
   S.loaded = true;
@@ -57,13 +66,13 @@ async function refresh() {
       const first = !S.version;
       S.version = v.sha;
       await loadData();
-      if (!first) toast('Happy hours updated');
+      if (!first) toast('Prices updated');
       return;
     }
   } catch { /* no version file (local dev) or offline: fall through */ }
   try { await loadData(); }
   catch (e) {
-    if (!S.loaded) $('#sheetBody').innerHTML = `<div class="empty"><h2>Can't load happy hours</h2><p>Check your connection and try again.</p><button class="btn" id="retry">Try again</button></div>`;
+    if (!S.loaded) $('#sheetBody').innerHTML = `<div class="empty"><h2>Can't load prices</h2><p>Check your connection and try again.</p><button class="btn" id="retry">Try again</button></div>`;
   }
 }
 
@@ -82,15 +91,16 @@ function initMap() {
     .addTo(map);
   map.on('click', () => { if (S.sel) { S.sel = null; render(); } });
 }
-function pinHTML(hl, sel) {
-  if (!hl) return `<div class="pin off${sel ? ' sel' : ''}"></div>`;
-  return `<div class="pin ${hl.state}${sel ? ' sel' : ''}"><span>${CATS[hl.h.cat].emoji}</span>${esc(hl.h.deal.short)}</div>`;
+// Pin styles: coral = happy hour on now, cream = regular price, outlined = happy hour later today.
+function pinHTML(o, sel) {
+  if (!o) return `<div class="pin off${sel ? ' sel' : ''}"></div>`;
+  return `<div class="pin ${o.state}${sel ? ' sel' : ''}"><span>${CATS[o.item.cat].emoji}</span>${esc(o.short)}</div>`;
 }
 function renderPins() {
   const t = nowT(), seen = new Set();
   for (const b of S.bars) {
-    const hl = headline(b, t, S.filter), sel = S.sel === b.id;
-    if (!hl && !sel && S.filter !== 'all') continue;
+    const hl = pick(b, t, opts()), sel = S.sel === b.id;
+    if (!hl && !sel && filtering()) continue;
     seen.add(b.id);
     const icon = L.divIcon({ className: 'pw', html: pinHTML(hl, sel), iconSize: hl ? [96, 46] : [20, 22], iconAnchor: hl ? [48, 46] : [10, 22] });
     let m = markers.get(b.id);
@@ -99,7 +109,7 @@ function renderPins() {
       m.on('click', e => { L.DomEvent.stopPropagation(e); select(b.id); });
       markers.set(b.id, m);
     } else { m.setLatLng([b.lat, b.lng]); m.setIcon(icon); }
-    m.setZIndexOffset(sel ? 2000 : hl?.state === 'now' ? 1000 : hl ? 500 : 0);
+    m.setZIndexOffset(sel ? 2000 : hl ? { now: 1000, regular: 600, later: 500 }[hl.state] : 0);
   }
   for (const [id, m] of markers) if (!seen.has(id)) { m.remove(); markers.delete(id); }
   if (S.firstFit && S.bars.length && !S.me) {
@@ -116,7 +126,13 @@ function focusBar(b) {
 
 /* ---------- list & detail ---------- */
 const title = h => h.drink || (h.cat === 'any' ? 'All drinks' : CATS[h.cat].label);
-const strike = h => h.reg && h.deal.kind === 'fixed' && h.reg.value > h.deal.value ? `<s>${esc(h.reg.long)}</s>` : '';
+// A happy hour price as you pay it, with the usual price struck through: "$5 ~~$9~~", "$6.50 ~~$13~~" for half price.
+function hhPrice(h) {
+  const p = effPrice(h);
+  if (p == null) return esc(h.deal.long);
+  return esc(money(p)) + (h.reg && h.reg.value > p ? `<s>${esc(h.reg.long)}</s>` : '');
+}
+const catOrder = k => { const i = FILTER_CATS.indexOf(k); return i < 0 ? 99 : i; };
 
 function installTip() {
   if (!isIOS || standalone || store.get('bh-install-done', false)) return '';
@@ -127,24 +143,34 @@ function installTip() {
 
 function renderList() {
   const t = nowT();
-  if (!S.bars.length) return installTip() + `<div class="empty"><h2>Happy hours are on their way</h2><p>We're adding ${esc(CONFIG.city)} bars now. This page updates by itself as they go live.</p></div>`;
-  const rows = S.bars.map(b => ({ b, hl: headline(b, t, S.filter), d: miles(b) })).filter(r => r.hl);
-  const sortFn = (a, c) => S.sort === 'dist' && S.me ? a.d - c.d : byPrice(a.hl.h, c.hl.h) || (a.d ?? 0) - (c.d ?? 0);
-  const now = rows.filter(r => r.hl.state === 'now').sort(sortFn);
-  const later = rows.filter(r => r.hl.state === 'later').sort((a, c) => a.hl.h.start - c.hl.h.start || sortFn(a, c));
-  const card = ({ b, hl: { h, state } }) => `<li><button class="card" data-bar="${esc(b.id)}">
-    <span class="em">${CATS[h.cat].emoji}</span>
-    <span><b>${esc(title(h))}</b><small>${esc(b.name)}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}${S.me ? ' · ' + distLabel(b) : ''}</small>
-    ${state === 'now' ? `<em>Until ${esc(h.endLabel)}</em>` : `<em class="c">Starts ${esc(h.startLabel)}</em>`}</span>
-    <span class="pr">${esc(h.deal.long)}${strike(h)}</span></button></li>`;
-  const label = S.filter === 'all' ? 'happy hours' : CATS[S.filter].label.toLowerCase() + ' deals';
-  const head = now.length ? `${now.length} ${now.length === 1 ? label.replace(/s$/, '').replace('hours', 'hour') : label} on now` : `No ${label} on ${S.when ? 'then' : 'right now'}`;
+  if (!S.bars.length) return installTip() + `<div class="empty"><h2>Bars are on their way</h2><p>We're adding ${esc(CONFIG.city)} bars now. This page updates by itself as they go live.</p></div>`;
+  const rows = S.bars.map(b => ({ b, o: pick(b, t, opts()), d: miles(b) })).filter(r => r.o);
+  const sortFn = (a, c) => S.sort === 'dist' && S.me ? a.d - c.d : (a.o.price ?? 1000) - (c.o.price ?? 1000) || (a.d ?? 0) - (c.d ?? 0);
+  const now = rows.filter(r => r.o.state === 'now').sort(sortFn);
+  const reg = rows.filter(r => r.o.state === 'regular').sort(sortFn);
+  const later = rows.filter(r => r.o.state === 'later').sort((a, c) => a.o.item.start - c.o.item.start || sortFn(a, c));
+  const card = ({ b, o }) => {
+    const it = o.item, next = o.state === 'regular' && nextHH(b, t, S.filter);
+    const sub = o.state === 'now' ? `<em>Happy hour until ${esc(it.endLabel)}</em>`
+      : o.state === 'later' ? `<em class="c">Happy hour from ${esc(it.startLabel)}</em>`
+      : `<em class="m">Regular price${next ? ` · happy hour from ${esc(next.startLabel)}` : ''}</em>`;
+    return `<li><button class="card" data-bar="${esc(b.id)}">
+    <span class="em">${CATS[it.cat].emoji}</span>
+    <span><b>${esc(title(it))}</b><small>${esc(b.name)}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}${S.me ? ' · ' + distLabel(b) : ''}</small>${sub}</span>
+    <span class="pr">${o.type === 'hh' ? hhPrice(it) : esc(money(it.price))}</span></button></li>`;
+  };
+  const head = now.length ? `${now.length} happy hour${now.length === 1 ? '' : 's'} on now` : `No happy hours on ${S.when ? 'then' : 'right now'}`;
+  const legend = `<span class="dot"></span>happy hour ${S.hhOnly ? '' : '<span class="dot c"></span>regular '}<span class="dot l"></span>later`;
+  const empty = S.max != null
+    ? `<p>Nothing for ${esc(money(S.max))} or less ${S.when ? 'then' : 'right now'}${S.filter !== 'all' ? ' for this drink' : ''}.</p><button class="btn" data-anyprice>Show any price</button>`
+    : `<p>Nothing ${S.hhOnly ? 'else starts' : 'listed'} today${S.filter !== 'all' ? ' for this drink' : ''}. Pick another day or time to plan ahead.</p><button class="btn" data-openwhen>Plan ahead</button>`;
   return installTip() + `<div class="sh"><h2>${esc(head)}</h2>
-    <p>${esc(S.when ? whenLabel(t) : DAY_NAMES[t.day] + ' ' + timeLabel(t.min))} · <span class="dot"></span>on now <span class="dot c"></span>later today${PREVIEW ? ' · <b>team preview</b>' : ''}</p>
+    <p>${esc(S.when ? whenLabel(t) : DAY_NAMES[t.day] + ' ' + timeLabel(t.min))} · ${legend}${PREVIEW ? ' · <b>team preview</b>' : ''}</p>
     <div class="sortrow"><div class="seg" role="group" aria-label="Sort"><button data-sort="price" aria-pressed="${S.sort === 'price'}">Cheapest</button><button data-sort="dist" aria-pressed="${S.sort === 'dist'}">Closest</button></div></div></div>
     ${now.length ? `<ul class="list">${now.map(card).join('')}</ul>` : ''}
-    ${later.length ? `<div class="grp">Later today</div><ul class="list">${later.map(card).join('')}</ul>` : ''}
-    ${!now.length && !later.length ? `<div class="empty"><p>Nothing else starts today${S.filter !== 'all' ? ' for this drink' : ''}. Pick another day or time to plan ahead.</p><button class="btn" data-openwhen>Plan ahead</button></div>` : ''}
+    ${reg.length ? `<div class="grp">Regular prices</div><ul class="list">${reg.map(card).join('')}</ul>` : ''}
+    ${later.length ? `<div class="grp">Happy hour later today</div><ul class="list">${later.map(card).join('')}</ul>` : ''}
+    ${!rows.length ? `<div class="empty">${empty}</div>` : ''}
     <p class="note">${S.bars.length} bars in the beta. Prices can change; check with the bar.</p>`;
 }
 
@@ -153,12 +179,14 @@ function renderDetail(b) {
   const on = b.hh.filter(h => isOn(h, t)).sort(byPrice), later = b.hh.filter(h => laterToday(h, t)).sort(byPrice);
   const groups = new Map();
   for (const h of b.hh) { const k = h.days.join() + '|' + h.start + '|' + h.endLabel; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
-  const row = h => `<div class="dl"><span class="em">${CATS[h.cat].emoji}</span><span><b>${esc(title(h))}</b>${h.notes ? `<small>${esc(h.notes)}</small>` : ''}</span><span class="pr">${esc(h.deal.long)}${strike(h)}</span></div>`;
+  const row = h => `<div class="dl"><span class="em">${CATS[h.cat].emoji}</span><span><b>${esc(title(h))}</b>${h.notes ? `<small>${esc(h.notes)}</small>` : ''}</span><span class="pr">${hhPrice(h)}</span></div>`;
+  const mrow = m => `<div class="dl"><span class="em">${CATS[m.cat].emoji}</span><span><b>${esc(title(m))}</b>${m.notes ? `<small>${esc(m.notes)}</small>` : ''}</span><span class="pr">${esc(money(m.price))}</span></div>`;
+  const menu = [...b.menu].sort((x, y) => catOrder(x.cat) - catOrder(y.cat) || x.price - y.price);
   const dirs = isIOS ? `https://maps.apple.com/?daddr=${b.lat},${b.lng}&q=${encodeURIComponent(b.name)}` : `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`;
   const reviews = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.name + ' ' + (b.address || CONFIG.city))}`;
   const site = /^https?:\/\//i.test(b.website || '') ? b.website : b.website ? 'https://' + b.website : '';
   const checked = b.last_checked && /^\d{4}-\d{2}-\d{2}$/.test(b.last_checked) ? new Date(b.last_checked + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
-  return `<div class="det"><button class="back" data-back>← All happy hours</button>
+  return `<div class="det"><button class="back" data-back>← All bars</button>
     <h2>${esc(b.name)}</h2>
     <div class="meta">${[b.neighborhood, distLabel(b)].filter(Boolean).map(esc).join(' · ')}${b.address ? '<br>' + esc(b.address) : ''}
       ${b.status === 'hidden' ? '<br><span class="tag">Hidden from testers</span>' : ''}</div>
@@ -166,16 +194,24 @@ function renderDetail(b) {
       <a class="btn alt" href="${esc(reviews)}" target="_blank" rel="noopener">Reviews</a>
       ${site ? `<a class="btn alt" href="${esc(site)}" target="_blank" rel="noopener">Website</a>` : ''}</div>
     ${on.length ? `<h3><span class="tag hot">On now</span> until ${esc(on[0].endLabel)}</h3>${on.map(row).join('')}` : ''}
-    ${later.length ? `<h3>Later today, from ${esc(later[0].startLabel)}</h3>${later.map(row).join('')}` : ''}
+    ${later.length ? `<h3>Happy hour later today, from ${esc(later[0].startLabel)}</h3>${later.map(row).join('')}` : ''}
+    ${menu.length ? `<h3>Regular prices</h3>${menu.map(mrow).join('')}` : ''}
     <h3>Happy hours every week</h3>
     ${[...groups.values()].map(g => `<div class="win${g.some(h => isOn(h, t)) ? ' on' : ''}">${esc(daysLabel(g[0].days))} · ${esc(g[0].startLabel)} – ${esc(g[0].endLabel)}</div>${g.sort(byPrice).map(row).join('')}`).join('') || '<p class="meta">No happy hour listed yet.</p>'}
     ${b.notes ? `<p class="note">${esc(b.notes)}</p>` : ''}
-    <p class="note">${checked ? `Happy hours checked ${esc(checked)}. ` : ''}Prices can change; check with the bar.</p></div>`;
+    <p class="note">${checked ? `Prices checked ${esc(checked)}. ` : ''}Prices can change; check with the bar.</p></div>`;
 }
 
 function renderFilters() {
   $('#filters').innerHTML = [['all', 'All drinks'], ...FILTER_CATS.map(k => [k, CATS[k].emoji + ' ' + CATS[k].label])]
     .map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
+  $('#hhOnly').setAttribute('aria-checked', S.hhOnly);
+  const r = $('#max'), v = S.max ?? MAX_ANY, label = S.max == null ? 'Any price' : 'Up to ' + money(S.max);
+  if (+r.value !== v) r.value = v;
+  r.setAttribute('aria-valuetext', label);
+  r.style.setProperty('--p', ((v - MAX_MIN) / (MAX_ANY - MAX_MIN) * 100) + '%');
+  $('#maxLabel').textContent = label;
+  $('#priceCtl').classList.toggle('on', S.max != null);
 }
 function render() {
   if (!S.loaded) return;
@@ -199,6 +235,14 @@ $('#filters').addEventListener('click', e => {
   const c = e.target.closest('[data-f]'); if (!c) return;
   S.filter = c.dataset.f; store.set('bh-filter', S.filter); render();
 });
+$('#hhOnly').addEventListener('click', () => { S.hhOnly = !S.hhOnly; store.set('bh-hhonly', S.hhOnly); render(); });
+let raf = 0;
+$('#max').addEventListener('input', e => {
+  const v = +e.target.value;
+  S.max = v >= MAX_ANY ? null : v; store.set('bh-max', S.max);
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(render);
+});
+const setMax = v => { S.max = v; store.set('bh-max', v); render(); };
 $('#sheetBody').addEventListener('click', e => {
   const c = e.target.closest('button'); if (!c) return;
   if (c.dataset.bar) select(c.dataset.bar);
@@ -206,6 +250,7 @@ $('#sheetBody').addEventListener('click', e => {
   else if ('back' in c.dataset) { S.sel = null; render(); }
   else if ('hideinstall' in c.dataset) { store.set('bh-install-done', true); render(); }
   else if ('openwhen' in c.dataset) openWhen();
+  else if ('anyprice' in c.dataset) setMax(null);
   else if (c.id === 'retry') refresh();
 });
 const sheet = $('#sheet');
@@ -233,14 +278,14 @@ function locate(quiet) {
 $('#locate').addEventListener('click', () => locate(false));
 
 /* when-are-you-going picker */
-let pick = null;
+let wp = null;
 function openWhen() {
   const t = nowT(), today = cityNow().day;
-  pick = { day: t.day, min: S.when ? t.min : Math.max(17 * 60, Math.ceil(t.min / 30) * 30) % 1440 };
+  wp = { day: t.day, min: S.when ? t.min : Math.max(17 * 60, Math.ceil(t.min / 30) * 30) % 1440 };
   $('#whenDays').innerHTML = Array.from({ length: 7 }, (_, i) => (today + i) % 7)
-    .map((d, i) => `<button data-d="${d}" aria-pressed="${d === pick.day}">${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : DAY_NAMES[d]}</button>`).join('');
+    .map((d, i) => `<button data-d="${d}" aria-pressed="${d === wp.day}">${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : DAY_NAMES[d]}</button>`).join('');
   let o = '';
-  for (let m = 0; m < 1440; m += 30) o += `<option value="${m}"${m === pick.min ? ' selected' : ''}>${timeLabel(m)}</option>`;
+  for (let m = 0; m < 1440; m += 30) o += `<option value="${m}"${m === wp.min ? ' selected' : ''}>${timeLabel(m)}</option>`;
   $('#whenTime').innerHTML = o;
   $('#whenDlg').hidden = false;
   $('#whenApply').focus();
@@ -249,13 +294,13 @@ const closeWhen = () => { $('#whenDlg').hidden = true; $('#when').focus(); };
 $('#when').addEventListener('click', openWhen);
 $('#whenDays').addEventListener('click', e => {
   const c = e.target.closest('[data-d]'); if (!c) return;
-  pick.day = +c.dataset.d;
+  wp.day = +c.dataset.d;
   $('#whenDays').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === c));
 });
-$('#whenTime').addEventListener('change', e => { pick.min = +e.target.value; });
+$('#whenTime').addEventListener('change', e => { wp.min = +e.target.value; });
 $('#whenApply').addEventListener('click', () => {
   const n = cityNow();
-  S.when = pick.day === n.day && Math.abs(pick.min - n.min) < 30 ? null : { ...pick };
+  S.when = wp.day === n.day && Math.abs(wp.min - n.min) < 30 ? null : { ...wp };
   closeWhen(); render();
 });
 $('#whenNow').addEventListener('click', () => { S.when = null; closeWhen(); render(); });
