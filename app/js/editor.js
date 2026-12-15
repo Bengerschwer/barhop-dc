@@ -1,9 +1,9 @@
-// Barhop data editor: edit bars, regular prices and happy hours, then publish them as one commit
+// Barhop data editor: edit bars, opening hours and drink prices, then publish them as one commit
 // to data/*.csv in the GitHub repository. GitHub Actions checks the data and
 // redeploys the app, and testers' phones pick up the change within a minute or two.
 import { CONFIG } from './config.js';
 import {
-  CATS, DAYS, BAR_COLUMNS, HH_COLUMNS, MENU_COLUMNS, parseCSV, toCSV, parseDays, daysLabel, parseTime, timeLabel,
+  CATS, DAYS, BAR_COLUMNS, HH_COLUMNS, parseCSV, toCSV, parseDays, daysLabel, parseTime, timeLabel,
   parsePrice, normCategory, buildModel, slugify, localDateISO, money, parseHours, hoursByDay,
 } from './data.js';
 
@@ -12,7 +12,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }, del(k) { try { localStorage.removeItem(k); } catch { } } };
 const clone = o => JSON.parse(JSON.stringify(o));
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
-const FILES = { bars: 'data/bars.csv', hh: 'data/happy_hours.csv', menu: 'data/menu.csv' };
+const FILES = { bars: 'data/bars.csv', hh: 'data/happy_hours.csv' };
 
 function detectRepo() {
   if (CONFIG.repo) return CONFIG.repo;
@@ -26,7 +26,7 @@ function detectRepo() {
 
 const S = {
   token: store.get('bh-ed-token', ''), repo: detectRepo(), branch: CONFIG.branch || 'main',
-  model: null,   // { bars: [{k, row, hours, hh:[row], menu:[row]}], headers, orphans, orphansMenu }
+  model: null,   // { bars: [{k, row, hours, hh:[row]}], headers, orphans }
   base: new Map(), // k -> bar as last loaded from GitHub
   dirty: {},     // k -> 'edit' | 'new' | 'delete'
   sel: null, q: '', busy: false,
@@ -56,35 +56,33 @@ async function fetchRemote() {
   const ref = await gh(`/repos/${S.repo}/git/ref/heads/${S.branch}`);
   const sha = ref.object.sha;
   const get = p => gh(`/repos/${S.repo}/contents/${p}?ref=${sha}`, { raw: true }).catch(e => { if (e.status === 404) return ''; throw e; });
-  const [b, h, m] = await Promise.all([get(FILES.bars), get(FILES.hh), get(FILES.menu)]);
-  return { sha, b, h, m };
+  const [b, h] = await Promise.all([get(FILES.bars), get(FILES.hh)]);
+  return { sha, b, h };
 }
 
 /* ---------- model <-> CSV ---------- */
 const union = (a, b) => [...a, ...b.filter(x => !a.includes(x))];
-function toModel(bText, hText, mText) {
-  const B = parseCSV(bText), H = parseCSV(hText), M = parseCSV(mText || '');
-  const bars = B.records.map(r => ({ k: r.id, row: { ...r }, hours: hoursRows(r.hours), hh: [], menu: [] }));
-  const by = new Map(bars.map(x => [x.row.id, x])), orphans = [], orphansMenu = [];
+function toModel(bText, hText) {
+  const B = parseCSV(bText), H = parseCSV(hText);
+  const bars = B.records.map(r => ({ k: r.id, row: { ...r }, hours: hoursRows(r.hours), hh: [] }));
+  const by = new Map(bars.map(x => [x.row.id, x])), orphans = [];
   for (const r of H.records) { const x = by.get(r.bar_id); if (x) x.hh.push({ ...r }); else orphans.push({ ...r }); }
-  for (const r of M.records) { const x = by.get(r.bar_id); if (x) x.menu.push({ ...r }); else orphansMenu.push({ ...r }); }
-  return { bars, orphans, orphansMenu, headers: { bars: union(BAR_COLUMNS, B.headers), hh: union(HH_COLUMNS, H.headers), menu: union(MENU_COLUMNS, M.headers) } };
+  return { bars, orphans, headers: { bars: union(BAR_COLUMNS, B.headers), hh: union(HH_COLUMNS, H.headers) } };
 }
 function serialize(m) {
   const hh = [...m.bars.flatMap(x => x.hh.map(h => ({ ...h, bar_id: x.row.id }))), ...m.orphans];
-  const menu = [...m.bars.flatMap(x => (x.menu || []).map(r => ({ ...r, bar_id: x.row.id }))), ...(m.orphansMenu || [])];
-  return { b: toCSV(m.bars.map(x => x.row), m.headers.bars), h: toCSV(hh, m.headers.hh), m: toCSV(menu, m.headers.menu || MENU_COLUMNS) };
+  return { b: toCSV(m.bars.map(x => x.row), m.headers.bars), h: toCSV(hh, m.headers.hh) };
 }
 // Put this person's changed bars on top of the latest data, so two people editing different bars never overwrite each other.
 function merge(fresh, dirty, local) {
   const out = {
-    bars: [...fresh.bars], orphans: [...fresh.orphans], orphansMenu: [...fresh.orphansMenu],
-    headers: { bars: union(fresh.headers.bars, local.headers.bars), hh: union(fresh.headers.hh, local.headers.hh), menu: union(fresh.headers.menu, local.headers.menu || []) },
+    bars: [...fresh.bars], orphans: [...fresh.orphans],
+    headers: { bars: union(fresh.headers.bars, local.headers.bars), hh: union(fresh.headers.hh, local.headers.hh) },
   };
   const ids = () => new Set(out.bars.map(x => x.row.id));
   for (const [k, kind] of Object.entries(dirty)) {
     const i = out.bars.findIndex(x => x.k === k);
-    if (kind === 'delete') { if (i >= 0) out.bars.splice(i, 1); out.orphans = out.orphans.filter(o => o.bar_id !== k); out.orphansMenu = out.orphansMenu.filter(o => o.bar_id !== k); continue; }
+    if (kind === 'delete') { if (i >= 0) out.bars.splice(i, 1); out.orphans = out.orphans.filter(o => o.bar_id !== k); continue; }
     const mine = local.bars.find(x => x.k === k); if (!mine) continue;
     const c = clone(mine);
     if (kind === 'new') {
@@ -103,15 +101,23 @@ const saveDraft = () => {
 };
 async function load() {
   $('#root').innerHTML = '<p class="small" style="padding:20px">Loading data from GitHub…</p>';
-  const { b, h, m } = await fetchRemote();
-  const fresh = toModel(b, h, m);
+  const { b, h } = await fetchRemote();
+  const fresh = toModel(b, h);
   S.base = new Map(fresh.bars.map(x => [x.k, clone(x)]));
   const d = store.get('bh-ed-draft', null);
   if (d && d.repo === S.repo && d.dirty) {
     S.dirty = d.dirty;
     S.model = { ...fresh, bars: [...fresh.bars] };
-    for (const x of d.bars) { x.menu ||= []; if (x.hours === undefined) x.hours = hoursRows(x.row.hours); const i = S.model.bars.findIndex(y => y.k === x.k); if (i >= 0) S.model.bars[i] = x; else S.model.bars.push(x); }
+    const dropped = [];
+    for (const x of d.bars) {
+      // Drafts from before Dec 2026 may hold "regular prices" (menu.csv, since removed). They're no longer published;
+      // name them on each load until the draft is published or discarded, so nobody loses them silently.
+      for (const r of x.menu || []) if (r.price) dropped.push(`${x.row.name}: ${r.drink || r.category} ${r.price}`);
+      if (x.hours === undefined) x.hours = hoursRows(x.row.hours);
+      const i = S.model.bars.findIndex(y => y.k === x.k); if (i >= 0) S.model.bars[i] = x; else S.model.bars.push(x);
+    }
     for (const k of Object.keys(S.dirty)) if (!S.model.bars.some(x => x.k === k)) delete S.dirty[k];
+    if (dropped.length) setTimeout(() => toast(`The Regular prices section is gone: enter each drink's usual price on its happy hour card instead. From your draft, still to move: ${esc(dropped.join(', '))}.`, 15000));
   } else { S.model = fresh; S.dirty = {}; }
   renderApp();
 }
@@ -125,15 +131,9 @@ function hhProblems(h) {
   tr(() => parseTime(h.end, { end: true }), h.end ? undefined : 'Pick an end time');
   tr(() => normCategory(h.category));
   tr(() => parsePrice(h.price), h.price ? undefined : 'Enter the happy hour price, like $5, $2 off or 50% off');
-  if (h.regular_price) tr(() => { if (parsePrice(h.regular_price).kind !== 'fixed') throw 0; }, 'Usual price should be a plain price like $8');
+  if (!h.regular_price) p.push('Enter the usual price, like $8');
+  else tr(() => { if (parsePrice(h.regular_price).kind !== 'fixed') throw 0; }, 'Usual price should be a plain price like $8');
   if (h.start && h.end && !/^clos/i.test(h.end)) tr(() => { if (parseTime(h.start) === parseTime(h.end, { end: true })) throw 0; }, 'Start and end are the same time');
-  return p;
-}
-function menuProblems(r) {
-  const p = [];
-  try { normCategory(r.category); } catch (e) { p.push(e.message); }
-  if (!r.price) p.push('Enter the regular price, like $8');
-  else { try { if (parsePrice(r.price).kind !== 'fixed') throw 0; } catch { p.push('Regular price should be a plain price like $8'); } }
   return p;
 }
 // Opening hours are edited as rows ({ days: 'Mon-Thu', open: '4pm', close: '12am' }) and stored in the
@@ -160,7 +160,7 @@ function barProblems(x) {
   if (!isFinite(parseFloat(x.row.lat)) || !isFinite(parseFloat(x.row.lng))) p.push('Place the bar on the map: search for it or tap the map');
   return p;
 }
-const hasProblems = x => barProblems(x).length || hoursProblems(x).length || x.hh.some(h => hhProblems(h).length) || (x.menu || []).some(r => menuProblems(r).length);
+const hasProblems = x => barProblems(x).length || hoursProblems(x).length || x.hh.some(h => hhProblems(h).length);
 
 /* ---------- helpers ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -251,12 +251,12 @@ function renderList() {
     .sort((a, b) => (a.row.name || '').localeCompare(b.row.name || ''));
   const live = S.model.bars.filter(x => (x.row.status || 'live') !== 'hidden').length;
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  $('#count').textContent = `${S.model.bars.length} bars · ${live} live · ${plural(S.model.bars.reduce((n, x) => n + x.menu.length, 0), 'regular price')} · ${plural(S.model.bars.reduce((n, x) => n + x.hh.length, 0), 'happy hour deal')}`;
+  $('#count').textContent = `${S.model.bars.length} bars · ${live} live · ${plural(S.model.bars.reduce((n, x) => n + x.hh.length, 0), 'happy hour deal')}`;
   $('#bars').innerHTML = bars.map(x => {
     const d = S.dirty[x.k];
     return `<li><button class="row" data-k="${esc(x.k)}" aria-current="${x.k === S.sel}">
       <b>${esc(x.row.name || 'New bar')}${d === 'delete' ? '<span class="tag dirty del">Will be removed</span>' : d ? '<span class="tag dirty">Unsaved</span>' : ''}${hasProblems(x) ? '<span class="tag bad">Needs info</span>' : ''}${(x.row.status || '').toLowerCase() === 'hidden' ? '<span class="tag">Hidden</span>' : ''}</b>
-      <small>${esc([x.row.neighborhood, plural(x.menu.length, 'regular price'), plural(x.hh.length, 'deal')].filter(Boolean).join(' · '))}</small></button></li>`;
+      <small>${esc([x.row.neighborhood, plural(x.hh.length, 'deal')].filter(Boolean).join(' · '))}</small></button></li>`;
   }).join('') || `<li class="small" style="padding:10px">${S.model.bars.length ? 'No bars match.' : 'No bars yet. Add the first one.'}</li>`;
 }
 function selectBar(k) {
@@ -265,12 +265,11 @@ function selectBar(k) {
 }
 function addBar() {
   const k = 'new-' + Date.now().toString(36);
-  S.model.bars.push({ k, row: { id: '', name: '', address: '', lat: '', lng: '', neighborhood: '', hours: '', website: '', notes: '', status: 'live', last_checked: localDateISO() }, hours: [], hh: [], menu: [] });
+  S.model.bars.push({ k, row: { id: '', name: '', address: '', lat: '', lng: '', neighborhood: '', hours: '', website: '', notes: '', status: 'live', last_checked: localDateISO() }, hours: [], hh: [] });
   S.dirty[k] = 'new'; saveDraft(); renderPub();
   selectBar(k);
   $('#f-search')?.focus();
 }
-const newMenu = from => ({ bar_id: '', category: from?.category || 'beer', drink: '', price: '', notes: '' });
 const newHH = from => ({ bar_id: '', days: from?.days || 'Mon-Fri', start: from?.start || '4pm', end: from?.end || '7pm', category: from?.category || 'beer', drink: '', price: '', regular_price: '', notes: '' });
 
 let emap = null, emarker = null;
@@ -279,7 +278,7 @@ function renderForm() {
   if (emap) { emap.remove(); emap = null; emarker = null; }
   if (!x) {
     $('#form').innerHTML = `<div class="blank"><h2>Pick a bar to edit, or add a new one</h2>
-      <p>Each bar has a location, opening hours, its regular drink prices and any number of happy hour deals. When you're done, press <b>Publish to testers</b>. Testers see changes about a minute later.</p>
+      <p>Each bar has a location, opening hours and its drinks: a happy hour price and the usual price for each. When you're done, press <b>Publish to testers</b>. Testers see changes about a minute later.</p>
       <p><a href="https://github.com/${esc(S.repo)}/blob/${esc(S.branch)}/docs/adding-happy-hours.md" target="_blank" rel="noopener">Step-by-step guide with screenshots</a></p></div>`;
     return;
   }
@@ -313,18 +312,13 @@ function renderForm() {
     <div id="hours"></div>
     <div class="addrow"><button class="btn" id="addHours">+ Add opening hours</button></div>
     <p class="small" id="hoursSum"></p>
-    <h3 class="sec">Regular prices</h3>
-    <p class="lead">What drinks cost outside happy hour. Testers see these on the map while the bar is open and no happy hour is on. Add a few typical drinks: a draft beer, a house cocktail, a glass of wine.</p>
-    <p class="small" id="menuFromHH"></p>
-    <div id="menu"></div>
-    <div class="addrow"><button class="btn" id="addMenu">+ Add a regular price</button></div>
     <h3 class="sec">Happy hour deals</h3>
-    <p class="lead">One card per deal. Bars with several deals at the same time (like $4 drafts and $6 wine, 4–7 PM) get one card each. New cards copy the days and times of the card above. Leave <b>Usual price</b> empty when the drink is listed under Regular prices with the same name.</p>
+    <p class="lead">One card per drink deal. Bars with several deals at the same time (like $4 drafts and $6 wine, 4–7 PM) get one card each. New cards copy the days and times of the card above. Every card needs the drink's <b>usual price</b>: testers see it on the map the rest of the time the bar is open.</p>
     <div id="hhs"></div>
     <div class="addrow"><button class="btn" id="addHH">+ Add a happy hour deal</button></div>
     <ul class="probs" id="barProbs" style="margin-top:14px"></ul>`;
   initFormMap(x);
-  renderHours(); renderMenu(); renderHHs(); renderBarProbs();
+  renderHours(); renderHHs(); renderBarProbs();
 }
 function renderHours() {
   const x = cur();
@@ -344,42 +338,12 @@ function renderHours() {
       <label>Closes<select data-o="close">${timeOptions(r.close, false)}</select></label>
       <button class="rm" data-rmo="${i}" aria-label="Remove these hours" title="Remove">×</button>
       <ul class="probs">${hoursRowProblems(r).map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>`;
-  }).join('') || '<p class="small">Not entered yet. Until they are, testers see this bar\'s regular prices at any time of day.</p>';
+  }).join('') || '<p class="small">Not entered yet. Until they are, testers see this bar\'s usual prices at any time of day.</p>';
   let sum = ''; try { const w = parseHours(x.row.hours); if (w.length) sum = 'Testers see: ' + hoursByDay(w).map(g => `${daysLabel(g.days)} ${g.label === 'Closed' ? 'closed' : g.label}`).join(' · '); } catch { }
   $('#hoursSum').textContent = sum;
 }
-// The usual prices on happy hour cards also count as regular prices (data.js regulars()); list them so nobody types them twice.
-function renderMenuNote() {
-  const x = cur(); if (!x) return;
-  const key = (c, d) => c + '|' + (d || '').trim().toLowerCase(), have = new Set(x.menu.map(r => key(catOf(r), r.drink)));
-  const list = [];
-  for (const h of x.hh) {
-    let p = null; try { p = h.regular_price && parsePrice(h.regular_price); } catch { }
-    const k = key(catOf(h), h.drink);
-    if (!p || p.kind !== 'fixed' || have.has(k)) continue;
-    have.add(k); list.push(`${h.drink || CATS[catOf(h)].label} ${money(p.value)}`);
-  }
-  $('#menuFromHH').textContent = list.length ? `Already counted from the happy hour cards' usual prices: ${list.join(', ')}. Add other drinks here.` : '';
-}
 const catSelect = (attr, cat) => `<select ${attr}>${Object.entries(CATS).map(([k, v]) => `<option value="${k}"${k === cat ? ' selected' : ''}>${v.emoji} ${v.label}</option>`).join('')}</select>`;
 const drinkHint = cat => ({ cocktail: 'e.g. Mojito', wine: 'e.g. House red', seltzer: 'e.g. White Claw', spirit: 'e.g. Rail drinks', na: 'e.g. Athletic IPA', any: 'e.g. Everything' })[cat] || 'e.g. Coors Light';
-function renderMenu() {
-  const x = cur();
-  $('#menu').innerHTML = x.menu.map((r, i) => {
-    const cat = catOf(r);
-    return `<div class="mi" data-i="${i}">
-      <label>Drink type${catSelect('data-m="category"', cat)}</label>
-      <label>Drink (optional)<input type="text" data-m="drink" value="${esc(r.drink)}" placeholder="${drinkHint(cat)}"></label>
-      <label>Price<input type="text" data-m="price" value="${esc(r.price)}" placeholder="$8" inputmode="decimal"></label>
-      <label>Note (optional)<input type="text" data-m="notes" value="${esc(r.notes)}" placeholder="e.g. 16 oz pour"></label>
-      <button class="rm" data-rmm="${i}" aria-label="Remove this price" title="Remove">×</button>
-      <ul class="probs">${menuProblems(r).map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>`;
-  }).join('') || '<p class="small">No regular prices yet.</p>';
-  renderMenuNote();
-}
-// The price a happy hour card falls back to when Usual price is empty: the regular price with the same drink name.
-const menuMatch = (x, h) => h.drink && x.menu.find(r => r.drink && r.drink.trim().toLowerCase() === h.drink.trim().toLowerCase() && !menuProblems(r).length);
-const usualHint = (x, h) => { const m = menuMatch(x, h); return m ? `${money(parsePrice(m.price).value)} (regular)` : '$8 (optional)'; };
 function renderBarProbs() {
   const x = cur(); if (!x) return;
   const p = barProblems(x);
@@ -402,19 +366,19 @@ function renderHHs() {
         <label class="w2">Drink type${catSelect('data-h="category"', cat)}</label>
         <label class="w2">Specific drink (optional)<input type="text" data-h="drink" value="${esc(h.drink)}" placeholder="${drinkHint(cat)}"></label>
         <label>Happy hour price<input type="text" data-h="price" value="${esc(h.price)}" placeholder="$5, $2 off, 50% off" inputmode="text"></label>
-        <label>Usual price<input type="text" data-h="regular_price" value="${esc(h.regular_price)}" placeholder="${esc(usualHint(x, h))}"></label>
+        <label>Usual price<input type="text" data-h="regular_price" value="${esc(h.regular_price)}" placeholder="$8" inputmode="decimal"></label>
         <label class="w2" style="grid-column:1/-1">Note (optional)<input type="text" data-h="notes" value="${esc(h.notes)}" placeholder="e.g. Drafts only, bar seating only"></label>
       </div>
       <ul class="probs">${probsHTML(h)}</ul></div>`;
   }).join('') || '<p class="small">No happy hour deals yet.</p>';
-  renderMenuNote();
 }
 function catOf(h) { try { return normCategory(h.category); } catch { return 'beer'; } }
 function pvHTML(h, i) {
   const cat = catOf(h);
-  let price = ''; try { price = parsePrice(h.price).long; } catch { }
+  let price = '', usual = ''; try { price = parsePrice(h.price).long; } catch { }
+  try { const u = parsePrice(h.regular_price); if (u.kind === 'fixed') usual = 'usually ' + money(u.value); } catch { }
   let when = ''; try { when = `${daysLabel(parseDays(h.days))}, ${timeLabel(parseTime(h.start))} – ${timeLabel(parseTime(h.end, { end: true }), h.end)}`; } catch { }
-  return `<span class="em">${CATS[cat].emoji}</span><span class="t">${esc(h.drink || CATS[cat].label)} ${price ? '· ' + esc(price) : ''}<br><span class="small">${esc(when)}</span></span>
+  return `<span class="em">${CATS[cat].emoji}</span><span class="t">${esc(h.drink || CATS[cat].label)} ${price ? '· ' + esc(price) : ''}${usual ? ' · ' + esc(usual) : ''}<br><span class="small">${esc(when)}</span></span>
     <button class="link" data-dup="${i}">Copy</button><button class="link danger" data-rm="${i}">Remove</button>`;
 }
 const probsHTML = h => hhProblems(h).map(m => `<li>${esc(m)}</li>`).join('');
@@ -530,22 +494,19 @@ async function publish() {
     let done = null;
     for (let attempt = 0; attempt < 3 && !done; attempt++) {
       const remote = await fetchRemote();
-      const merged = merge(toModel(remote.b, remote.h, remote.m), S.dirty, S.model);
+      const merged = merge(toModel(remote.b, remote.h), S.dirty, S.model);
       const out = serialize(merged);
-      const errs = buildModel(out.b, out.h, out.m).problems.filter(p => p.level === 'error');
+      const errs = buildModel(out.b, out.h).problems.filter(p => p.level === 'error');
       if (errs.length) {
         $('#pubErr').innerHTML = errs.slice(0, 8).map(p => `<li>${esc(p.file)} line ${p.line}: ${esc(p.msg)}</li>`).join('');
         $('#pubErr').hidden = false;
         throw new Error('Fix the problems listed, then publish again.');
       }
-      // menu.csv is new: when it doesn't exist yet and no one added regular prices, don't create it just for a header.
-      const menuSame = out.m === remote.m || (!remote.m && !parseCSV(out.m).records.length);
-      if (out.b === remote.b && out.h === remote.h && menuSame) { done = { merged, sha: null }; break; }
+      if (out.b === remote.b && out.h === remote.h) { done = { merged, sha: null }; break; }
       const base = await gh(`/repos/${S.repo}/git/commits/${remote.sha}`);
       const tree = await gh(`/repos/${S.repo}/git/trees`, { method: 'POST', body: { base_tree: base.tree.sha, tree: [
         { path: FILES.bars, mode: '100644', type: 'blob', content: out.b },
-        { path: FILES.hh, mode: '100644', type: 'blob', content: out.h },
-        ...(menuSame ? [] : [{ path: FILES.menu, mode: '100644', type: 'blob', content: out.m }])] } });
+        { path: FILES.hh, mode: '100644', type: 'blob', content: out.h }] } });
       const commit = await gh(`/repos/${S.repo}/git/commits`, { method: 'POST', body: { message, tree: tree.sha, parents: [remote.sha] } });
       try {
         await gh(`/repos/${S.repo}/git/refs/heads/${S.branch}`, { method: 'PATCH', body: { sha: commit.sha, force: false } });
@@ -579,21 +540,12 @@ document.addEventListener('input', e => {
     const card = t.closest('.hh'), i = +card.dataset.i; x.hh[i][t.dataset.h] = t.value; touch(x);
     card.querySelector('.pv').innerHTML = pvHTML(x.hh[i], i);
     card.querySelector('.probs').innerHTML = probsHTML(x.hh[i]);
-    if (t.dataset.h === 'drink') card.querySelector('[data-h="regular_price"]').placeholder = usualHint(x, x.hh[i]);
-    if (t.dataset.h === 'drink' || t.dataset.h === 'regular_price') renderMenuNote();
-  }
-  else if (t.dataset.m && t.tagName === 'INPUT') {
-    const row = t.closest('.mi'), i = +row.dataset.i; x.menu[i][t.dataset.m] = t.value; touch(x);
-    row.querySelector('.probs').innerHTML = menuProblems(x.menu[i]).map(m => `<li>${esc(m)}</li>`).join('');
-    document.querySelectorAll('.hh').forEach(c => { c.querySelector('[data-h="regular_price"]').placeholder = usualHint(x, x.hh[+c.dataset.i]); });
-    renderMenuNote();
   }
 });
 document.addEventListener('change', e => {
   const x = S.model && cur(); if (!x) return;
   const t = e.target;
   if (t.dataset.h && t.tagName === 'SELECT') { const i = +t.closest('.hh').dataset.i; x.hh[i][t.dataset.h] = t.value; touch(x); renderHHs(); }
-  else if (t.dataset.m && t.tagName === 'SELECT') { const i = +t.closest('.mi').dataset.i; x.menu[i][t.dataset.m] = t.value; touch(x); renderMenu(); }
   else if (t.dataset.o) { const i = +t.closest('.oh').dataset.i; x.hours[i][t.dataset.o] = t.value; syncHours(x); touch(x); renderHours(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'f-search') { e.preventDefault(); search(); } });
@@ -621,8 +573,6 @@ document.addEventListener('click', e => {
   }
   else if (t.dataset.rmo) { x.hours.splice(+t.dataset.rmo, 1); syncHours(x); touch(x); renderHours(); }
   else if (t.id === 'hoursReset') { x.hours = []; x.row.hours = ''; touch(x); renderHours(); }
-  else if (t.id === 'addMenu') { x.menu.push(newMenu(x.menu[x.menu.length - 1])); touch(x); renderMenu(); $(`.mi[data-i="${x.menu.length - 1}"] [data-m="drink"]`)?.focus(); }
-  else if (t.dataset.rmm) { x.menu.splice(+t.dataset.rmm, 1); touch(x); renderMenu(); renderHHs(); }
   else if (t.dataset.day || t.dataset.qd) {
     const i = +t.closest('.hh').dataset.i, h = x.hh[i];
     let days = safeDays(h.days);

@@ -16,7 +16,7 @@ createServer(async (req, res) => {
   const send = (code, body, type = 'text/plain; charset=utf-8') => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-cache' }); res.end(body); };
   try {
     if (p === '/data/version.json') {
-      const times = await Promise.all(['bars.csv', 'happy_hours.csv', 'menu.csv'].map(f => stat(join(root, 'data', f)).then(s => s.mtimeMs, () => 0)));
+      const times = await Promise.all(['bars.csv', 'happy_hours.csv'].map(f => stat(join(root, 'data', f)).then(s => s.mtimeMs, () => 0)));
       const t = Math.max(...times);
       return send(200, JSON.stringify({ sha: 'local-' + t, updated: new Date(t).toISOString() }), TYPES['.json']);
     }

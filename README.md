@@ -3,13 +3,13 @@
 A live map of drink prices and happy hours in Washington, DC. Each pin shows a drink emoji and a price:
 
 - **coral** pins are a happy hour on now
-- **cream** pins are the bar's regular price
+- **cream** pins are a drink at its usual price, outside happy hour
 - **outlined** pins are a happy hour starting later today
 - a small **dot** means nothing to show right now (a fainter dot: the bar is closed)
 
 Bars with opening hours only show prices while they're open.
 
-At the top of the map, testers pick a drink type (beer, cocktails, wine, seltzer, shots and spirits, non-alcoholic). They can also switch on **Happy hours only**, or slide the **price** down to see only drinks under, say, $8.
+At the top of the map, testers pick one or more drink types (beer, cocktails, wine, seltzer, shots and spirits, non-alcoholic); tapping a type turns it on or off, and **All drinks** clears them. They can also switch on **Happy hours only**, or slide the **price** down to see only drinks under, say, $8.
 
 Testers open one link and add the app to their iPhone Home Screen. When the team adds or changes a price, testers see it within a minute or two, with no app update.
 
@@ -20,9 +20,8 @@ Testers open one link and add the app to their iPhone Home Screen. When the team
 ## How it fits together
 
 ```
-data/bars.csv            one row per bar: name, location, neighborhood…
-data/menu.csv            regular prices: one row per drink, any time
-data/happy_hours.csv     one row per deal: bar, days, times, drink type, price
+data/bars.csv            one row per bar: name, location, neighborhood, opening hours…
+data/happy_hours.csv     one row per drink: bar, days, times, drink type, happy hour price, usual price
         │
         ▼  every push to main (or "Publish to testers" in the editor)
 GitHub Actions: checks the data ──► builds the site ──► GitHub Pages
@@ -32,7 +31,7 @@ GitHub Actions: checks the data ──► builds the site ──► GitHub Pages
                                          when the app opens and every minute
 ```
 
-There is no server or database. The prices live in three CSV files in this repository, so every change is saved in the history and can be undone.
+There is no server or database. The prices live in two CSV files in this repository, so every change is saved in the history and can be undone.
 
 ## One-time setup
 
@@ -56,15 +55,15 @@ git push -u origin main
 
 ## Adding bars and prices
 
-**Step-by-step guide with screenshots:** [docs/adding-happy-hours.md](docs/adding-happy-hours.md). It covers precise locations, regular prices, happy hour times and full drink menus.
+**Step-by-step guide with screenshots:** [docs/adding-happy-hours.md](docs/adding-happy-hours.md). It covers precise locations, opening hours, happy hour times, usual prices and full drink menus.
 
 ### With the editor (easiest, works on a phone)
 
 1. Open `…/barhop-dc/editor/`.
 2. The first time on each device, connect a GitHub token. The editor walks you through it. In short: open [this pre-filled token page](https://github.com/settings/personal-access-tokens/new?name=Barhop+editor&description=Lets+the+Barhop+data+editor+publish+happy+hours&expires_in=90&contents=write), which sets **Contents: Read and write** for you. Under **Repository access**, pick **Only select repositories** and choose this repository, then click **Generate token**. Teammates who are collaborators (not the owner) use a classic token with only the **public_repo** scope instead. The token stays in that browser only.
 3. Click **+ Add bar** and search for the bar by name or address (or tap the map).
-4. Under **Regular prices**, add a few typical drinks with their everyday price.
-5. Under **Happy hour deals**, add one card per deal. New cards copy the days and times of the card above, so a "$4 drafts, $6 wine, $7 cocktails, 4–7 PM" happy hour takes three quick cards.
+4. Under **Opening hours**, add when the bar is open.
+5. Under **Happy hour deals**, add one card per drink, with its happy hour price and its **usual price**. The usual price is required: it's what testers see the rest of the time the bar is open. New cards copy the days and times of the card above, so a "$4 drafts, $6 wine, $7 cocktails, 4–7 PM" happy hour takes three quick cards.
 6. Press **Publish to testers.** That makes one commit to `data/`. GitHub checks it and redeploys, and testers see it about a minute later.
 
 Unpublished edits are saved on your device, so closing the tab doesn't lose them. If two people publish at the same time, each person's bars are merged in; nobody overwrites the other.
@@ -73,7 +72,7 @@ Use **Hidden** for a bar you're still checking. It shows at `/?preview` for the 
 
 ### By editing the CSV files
 
-You can also edit `data/bars.csv`, `data/menu.csv` and `data/happy_hours.csv` directly on GitHub (pencil icon), or in Google Sheets or Excel and upload them back. Download them as CSV and keep the header row.
+You can also edit `data/bars.csv` and `data/happy_hours.csv` directly on GitHub (pencil icon), or in Google Sheets or Excel and upload them back. Download them as CSV and keep the header row.
 
 **data/bars.csv**
 
@@ -90,17 +89,7 @@ You can also edit `data/bars.csv`, `data/menu.csv` and `data/happy_hours.csv` di
 | status | | `live` or `hidden` | blank means live |
 | last_checked | | `2026-12-13` | when someone last confirmed the prices; shown to testers |
 
-**data/menu.csv** (regular prices, one row per drink)
-
-| column | required | examples |
-|---|---|---|
-| bar_id | yes | the bar's `id` |
-| category | yes | see the categories below |
-| drink | | `Miller Lite`, `House red`, `Old Fashioned`; blank means the whole category, like "drafts" |
-| price | yes | `$8`, `8.50`: a plain price |
-| notes | | `16 oz`, `Can` |
-
-**data/happy_hours.csv** (one row per deal)
+**data/happy_hours.csv** (one row per drink deal)
 
 | column | required | examples |
 |---|---|---|
@@ -110,11 +99,11 @@ You can also edit `data/bars.csv`, `data/menu.csv` and `data/happy_hours.csv` di
 | end | yes | `7pm`, `1am`, `close` (close counts as 2 AM; times past midnight carry over to the next day) |
 | category | yes | see the categories below |
 | drink | | `Coors Light`, `Mojito`, `Rail drinks`; leave blank for the whole category |
-| price | yes | `$5`, `$5.50`, `$2 off`, `50% off`, `half price` |
-| regular_price | | `$8`, shown crossed out. Outside the happy hour it also counts as the drink's regular price, so a bar with happy hour usual prices has prices on the map all day. Leave it blank when `menu.csv` has the same drink name for this bar: the app uses that price. |
+| price | yes | `$5`, `$5.50`, `$2 off`, `50% off`, `half price`: the happy hour price |
+| regular_price | yes | `$8`: the drink's **usual price**, a plain price. Shown crossed out during happy hour, and on the map the rest of the time the bar is open. |
 | notes | | `Drafts only` |
 
-**Categories** (the `category` column in both files)
+**Categories** (the `category` column)
 
 | category | shows as | also accepted |
 |---|---|---|
@@ -130,12 +119,12 @@ All times are DC time, whatever time zone a tester's phone is set to.
 
 **What a pin shows.** For each bar the app picks one price, in this order:
 1. The cheapest happy hour drink on now (coral pin).
-2. Otherwise the cheapest regular price (cream pin), unless **Happy hours only** is on. Regular prices are the bar's `menu.csv` rows plus the usual prices on its happy hour rows.
+2. Otherwise the cheapest usual price (cream pin), unless **Happy hours only** is on.
 3. Otherwise the next happy hour starting later today (outlined pin).
 
 Steps 1 and 2 only apply while the bar is open, when its opening hours are entered. The usual price on an **All drinks** happy hour row only counts under the All drinks filter.
 
-Only drinks matching the chosen drink type and under the price slider count. Under **All drinks**, non-alcoholic prices only show when a bar has nothing else listed. Deals like `$2 off` or `half price` count as the price you'd pay when the usual price is known. Without a usual price, they're left out once the price slider is used.
+Only drinks matching the chosen drink types and under the price slider count. Under **All drinks**, non-alcoholic prices only show when a bar has nothing else listed. Deals like `$2 off` or `half price` count as the price you'd pay, worked out from the usual price.
 
 If a row has a mistake, the **Publish app** run fails with a red ❌ on the commit. The **Actions** tab names the file, line and problem, and testers keep the last good version until it's fixed. To check before pushing, run `npm run check`.
 
@@ -178,7 +167,7 @@ app/                   the website (copied to GitHub Pages as-is)
   js/config.js         city, time zone, map center, repository
   sw.js, manifest.webmanifest, icons/   Home Screen app and offline support
   vendor/leaflet/      map library (Leaflet 1.9.4, BSD-2-Clause)
-data/                  bars, regular prices and happy hours (edit these)
+data/                  bars and drink prices (edit these)
 scripts/               validate.mjs (data check), build.mjs, serve.mjs (local preview)
 .github/workflows/     publish.yml (check + deploy on push), check.yml (check pull requests)
 ```

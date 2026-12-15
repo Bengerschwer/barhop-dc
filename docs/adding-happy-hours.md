@@ -1,13 +1,13 @@
 # How to add a DC bar, its prices and its happy hour menu
 
-This guide shows how to get one bar into the app: its precise location, its opening hours, its regular drink prices, its happy hour days and times, and every happy hour drink with its name and price. It follows one example bar from start to finish. Screenshots are from an iPhone; the editor works the same on a computer.
+This guide shows how to get one bar into the app: its precise location, its opening hours, its happy hour days and times, and every drink with its name, happy hour price and usual price. It follows one example bar from start to finish. Screenshots are from an iPhone; the editor works the same on a computer.
 
 **Links**
 - Editor (to add bars): https://bengerschwer.github.io/barhop-dc/editor/
 - Team preview (see everything, including Hidden bars): https://bengerschwer.github.io/barhop-dc/?preview
 - Tester app: https://bengerschwer.github.io/barhop-dc/
 
-**On this page:** [1. Collect](#1-collect-the-information-at-the-bar) · [2. Connect](#2-connect-the-editor-once-per-device) · [3. Add the bar and its location](#3-add-the-bar-and-its-precise-location) · [4. Regular prices](#4-add-regular-prices) · [5. Happy hour menu](#5-add-the-happy-hour-menu-one-card-per-drink) · [6. Publish](#6-publish-and-check) · [Editing later](#editing-a-bar-later) · [Drink types](#drink-types) · [Tricky menus](#how-to-enter-tricky-menus) · [Spreadsheet method](#another-way-a-spreadsheet-for-lots-of-bars-at-once)
+**On this page:** [1. Collect](#1-collect-the-information-at-the-bar) · [2. Connect](#2-connect-the-editor-once-per-device) · [3. Add the bar and its location](#3-add-the-bar-and-its-precise-location) · [4. Drinks and prices](#4-add-the-drinks-one-card-per-drink) · [5. Publish](#5-publish-and-check) · [Editing later](#editing-a-bar-later) · [Drink types](#drink-types) · [Tricky menus](#how-to-enter-tricky-menus) · [Spreadsheet method](#another-way-a-spreadsheet-for-lots-of-bars-at-once)
 
 ---
 
@@ -20,9 +20,8 @@ Take a photo of the drinks menu and the happy hour menu or chalkboard. It's the 
 | Bar name | The Lantern Room | As written on the sign. |
 | Precise location | Standing at the front door | You'll set this in the editor (step 3). |
 | Opening hours | Sun–Thu 4 PM–1 AM, Fri–Sat 4 PM–2 AM | From the door, the bar's website or its Google Maps listing. |
-| Regular prices | Miller Lite $6, house wine $11 | A few typical drinks from the regular menu: a draft beer, a glass of wine, a cocktail, plus seltzer or non-alcoholic drinks if they have them. |
 | Happy hour days and times | Mon–Fri, 4–7 PM; Sun–Thu, 10 PM–close | Some bars have two windows; note each one. |
-| Each drink on the happy hour menu | Miller Lite $3 | Name and happy hour price. |
+| Each drink on the happy hour menu | Miller Lite $3, usually $6 | Name, happy hour price and **usual price** (the price on the regular menu). Both prices are required. |
 | Rules | "Bar seating only", "Drafts only" | Optional. |
 | Today's date | | The editor fills it in. |
 
@@ -32,24 +31,15 @@ Take a photo of the drinks menu and the happy hour menu or chalkboard. It's the 
 >
 > *Open Sun–Thu 4 PM–1 AM, Fri–Sat 4 PM–2 AM*
 >
-> *Regular menu*
-> - Miller Lite: $6
-> - Drafts: $8
-> - House wine: $11
-> - Old Fashioned: $14
-> - High Noon (seltzer): $8
-> - Rail drinks: $9
-> - Athletic Lite (non-alcoholic, can): $6
->
-> *Happy hour, Mon–Fri, 4–7 PM*
-> - Miller Lite: $3
-> - All drafts: $5
-> - House wine: $6
-> - Old Fashioned: $8
-> - Rail drinks: $5
+> *Happy hour, Mon–Fri, 4–7 PM* (usual price in brackets, from the regular menu)
+> - Miller Lite: $3 ($6)
+> - All drafts: $5 ($8)
+> - House wine: $6 ($11)
+> - Old Fashioned: $8 ($14)
+> - Rail drinks: $5 ($9)
 >
 > *Late night, Sun–Thu, 10 PM to close*
-> - $2 off every drink
+> - Rail drinks: $4 ($9)
 
 ---
 
@@ -113,78 +103,47 @@ While the bar is closed, testers see no prices for it and its pin turns into a f
 
 ---
 
-## 4. Add regular prices
+## 4. Add the drinks: one card per drink
 
-Regular prices are what drinks cost outside happy hour. Testers see them on the map while the bar is open and no happy hour is on, so every bar gets a price on the map all evening, not just from 4 to 7.
+Each drink is its own card, under **Happy hour deals**. A card has the drink's happy hour price and days, and its **usual price**. Testers see the happy hour price during happy hour, and the usual price the rest of the time the bar is open, so every bar has a price on the map all evening, not just from 4 to 7.
 
-The **Usual price** on a happy hour card (step 5) also counts as a regular price, so you only need to add drinks here that aren't on a happy hour card. The editor lists the ones it already has from the cards above the regular prices.
+Tap **+ Add a happy hour deal** and fill it in:
 
-Tap **+ Add a regular price** for each drink. Each one has:
-
-| Field | What to enter | Example |
-|---|---|---|
-| Drink type | Sets the emoji and which filter the drink shows under. See [Drink types](#drink-types) | 🍺 Beer |
-| Price | A plain price | $6 |
-| Drink | The name on the menu. Leave it blank for a whole type, like "drafts" | Miller Lite |
-| Note | Optional: size, can or bottle | Can |
-
-New rows start with the drink type of the row above. Tap **×** to remove one. You don't need the whole menu: a few typical drinks per type is enough. The map shows the cheapest one that matches what the tester is looking for.
-
-<img src="images/04-regular-prices.png" width="320" alt="The Regular prices section with Miller Lite $6, Drafts $8 and House wine $11">
-
-For the example bar, add all seven drinks from the regular menu:
-
-| Drink type | Drink | Price | Note |
-|---|---|---|---|
-| Beer | Miller Lite | $6 | |
-| Beer | Drafts | $8 | |
-| Wine | House wine | $11 | |
-| Cocktails | Old Fashioned | $14 | |
-| Seltzer | High Noon | $8 | |
-| Shots & spirits | Rail drinks | $9 | |
-| Non-alcoholic | Athletic Lite | $6 | Can |
-
----
-
-## 5. Add the happy hour menu: one card per drink
-
-Each happy hour drink is its own card. Tap **+ Add a happy hour deal** and fill it in:
-
-<img src="images/05-first-deal.png" width="320" alt="A filled-in deal card: Miller Lite, $3, Monday to Friday 4 to 7 PM, beer, with the usual price taken from regular prices">
+<img src="images/05-first-deal.png" width="320" alt="A filled-in card: Miller Lite, $3, usually $6, Monday to Friday 4 to 7 PM, beer">
 
 | Field | What to enter | Example |
 |---|---|---|
 | Days | Tap each day, or **Weekdays**, **Weekends** or **Every day** | Mon–Fri |
 | Starts / Ends | Pick the times. **Ends** can be **Close** (counted as 2 AM) | 4 PM to 7 PM |
-| Drink type | Same types as regular prices. See [Drink types](#drink-types) | 🍺 Beer |
+| Drink type | Sets the emoji and which filter the drink shows under. See [Drink types](#drink-types) | 🍺 Beer |
 | Specific drink | The name on the menu. Leave it blank if the deal covers the whole type, like "all drafts" | Miller Lite |
 | Happy hour price | `$3`, `$5.50`, `$2 off`, `50% off` or `half price` | $3 |
-| Usual price | Testers see it crossed out next to the deal. **Leave it empty when the drink has the same name under Regular prices**: the box then shows that price in grey, like "$6 (regular)", and the app uses it | *(empty)* |
+| Usual price | **Required.** The drink's price on the regular menu, as a plain price. Testers see it crossed out next to the deal during happy hour, and on the map the rest of the time | $6 |
 | Note | Optional, for rules about this drink | Drafts only |
 
-Then tap **+ Add a happy hour deal** for the next drink. **The new card copies the days and times of the card above**, so for the rest of the 4–7 PM menu you only change the drink type, name and price:
+Then tap **+ Add a happy hour deal** for the next drink. **The new card copies the days and times of the card above**, so for the rest of the 4–7 PM menu you only change the drink type, name and prices:
 
 | Card | Drink type | Specific drink | Happy hour price | Usual price | Note |
 |---|---|---|---|---|---|
-| 1 | Beer | Miller Lite | $3 | *(from regular prices)* | |
-| 2 | Beer | Drafts | $5 | *(from regular prices)* | |
-| 3 | Wine | House wine | $6 | *(from regular prices)* | |
-| 4 | Cocktails | Old Fashioned | $8 | *(from regular prices)* | |
-| 5 | Shots & spirits | Rail drinks | $5 | *(from regular prices)* | |
+| 1 | Beer | Miller Lite | $3 | $6 | |
+| 2 | Beer | Drafts | $5 | $8 | |
+| 3 | Wine | House wine | $6 | $11 | |
+| 4 | Cocktails | Old Fashioned | $8 | $14 | |
+| 5 | Shots & spirits | Rail drinks | $5 | $9 | |
 
-A card borrows the usual price only when its drink name matches a regular price exactly. Otherwise type it in.
+For the **late-night window**, tap **Copy** on the Rail drinks card. The copy keeps the drink and its usual price; change its days to Sun–Thu, its times to 10 PM to **Close**, and its happy hour price to $4:
 
-For the **late-night window**, add one more card and change its days and times. Sun–Thu, 10 PM to Close, drink type **All drinks**, price `$2 off`:
+<img src="images/06-late-night-deal.png" width="320" alt="A card for rail drinks, $4, usually $9, Sunday to Thursday, 10 PM to close">
 
-<img src="images/06-late-night-deal.png" width="320" alt="A deal card for all drinks, $2 off, Sunday to Thursday, 10 PM to close">
+The same drink can be on several cards (one per window); testers see its usual price once.
 
-The top of every card shows how it will read in the app, for example "Miller Lite · $3, Mon–Fri, 4 PM – 7 PM". If something is missing or can't be read, red text under the card or price row says what to fix, and the bar shows **Needs info** in the list.
+The top of every card shows how it will read in the app, for example "Miller Lite · $3 · usually $6, Mon–Fri, 4 PM – 7 PM". If something is missing or can't be read, red text under the card says what to fix, like "Enter the usual price, like $8", and the bar shows **Needs info** in the list.
 
 Other buttons: **Copy** duplicates a card (handy for the same drink at another time), and **Remove** deletes one.
 
 ---
 
-## 6. Publish and check
+## 5. Publish and check
 
 Your changes are saved on your device as you type, but testers don't see them until you publish. The cream bar at the bottom shows how many bars you've changed. Tap **Publish to testers**.
 
@@ -196,12 +155,12 @@ Your changes are saved on your device as you type, but testers don't see them un
 
 <img src="images/08-map.png" width="320" alt="The app's map with coral happy hour pins, the Happy hours only switch, drink types and the price slider">
 
-Testers can narrow the map at the top: **Happy hours only** hides regular prices, the drink types show one kind of drink, and the **price slider** hides anything above the price they pick.
+Testers can narrow the map at the top: **Happy hours only** hides usual prices, the drink types show only those kinds of drink (tap several, like Beer and Wine, to see either; **All drinks** clears them), and the **price slider** hides anything above the price they pick.
 
-Tapping the bar shows what's on now, then its regular prices and its weekly happy hours:
+Tapping the bar shows what's on now with the usual prices crossed out, then its weekly happy hours. After happy hour, at 9 PM, the same bar's pin shows its usual prices, and its page lists them under the late-night deal coming up at 10:
 
 <img src="images/09-in-the-app.png" width="320" alt="The example bar in the app, showing happy hour on now until 7 PM with each drink, its price and the usual price crossed out">
-<img src="images/10-regular-in-app.png" width="320" alt="The example bar's regular prices in the app, from Miller Lite $6 to Athletic Lite $6">
+<img src="images/10-usual-in-app.png" width="320" alt="The example bar at 9 PM: open until 1 AM, rail drinks $4 from 10 PM, and usual prices from Miller Lite $6">
 
 You can add several bars and publish them all at once. If a teammate publishes at the same time, both sets of changes are kept.
 
@@ -209,7 +168,7 @@ You can add several bars and publish them all at once. If a teammate publishes a
 
 ## Editing a bar later
 
-- **Change prices or times:** open the editor, tap the bar, edit the opening hours, regular prices or cards, tap **Today** next to **Prices last checked**, then publish.
+- **Change prices or times:** open the editor, tap the bar, edit the opening hours or cards, tap **Today** next to **Prices last checked**, then publish.
 - **Hide a bar** (for example, while re-checking it): set **Show to testers** to **Hidden** and publish.
 - **Remove a bar:** tap **Remove bar** at the top of the bar, then publish.
 - **Changed your mind before publishing?** **Undo my changes** resets one bar; **Discard all changes** resets everything you haven't published.
@@ -232,15 +191,15 @@ Pick the most specific type. "High Noons $5" is a Seltzer deal, not All drinks.
 
 | On the menu | Enter it as |
 |---|---|
-| "$1 off all drafts" | Beer, drink blank, price `$1 off`, note `All drafts` |
-| "Half-price bottles of wine" | Wine, drink `Bottles`, price `half price` |
-| "$5 everything" | All drinks, price `$5` |
+| "$1 off all drafts" | Beer, drink blank, price `$1 off`, usual price of a typical draft, note `All drafts` |
+| "Half-price bottles of wine" | Wine, drink `Bottles`, price `half price`, usual price of a typical bottle |
+| "$5 everything" or "$2 off every drink" | All drinks, price `$5` or `$2 off`, usual price of a typical drink, like a draft beer. If the bar's menu is easy to split, cards per drink type (beer, wine, cocktails) are more useful to testers |
 | "$6 house wine or well drinks" | Two cards: Wine `House wine` $6, and Shots & spirits `Well drinks` $6 |
 | Different prices on different days | One card per price, each with its own days |
 | "Happy hour 4–7 and 10–close" | Separate cards for each window |
 | "Mondays all night" | Mon, starts when the bar opens, ends **Close** |
-| A pitcher or bucket | Price per drink if you can work it out, with the deal in the note: "Pitchers are $12 and hold 5" |
-| A regular price that changes by size | One regular price per size, with the size in the note: "Pint" and "Pitcher" |
+| A pitcher or bucket | Price per drink if you can work it out, for both prices, with the deal in the note: "Pitchers are $12 and hold 5" |
+| A drink sold in two sizes | One card per size, with the size in the drink name: "Miller Lite pint" and "Miller Lite pitcher" |
 | Food specials | Not shown in the app yet. Add them to the bar's **Notes for testers** |
 | A brand you can't classify | Pick the closest type: hard cider under Beer, sake under Wine |
 
@@ -248,7 +207,7 @@ Pick the most specific type. "High Noons $5" is a Seltzer deal, not All drinks.
 
 ## Another way: a spreadsheet, for lots of bars at once
 
-If you've collected many bars, typing them into a spreadsheet can be faster. The data lives in three files: [`data/bars.csv`](../data/bars.csv), [`data/menu.csv`](../data/menu.csv) (regular prices) and [`data/happy_hours.csv`](../data/happy_hours.csv). The README has the [full column guide](../README.md#by-editing-the-csv-files).
+If you've collected many bars, typing them into a spreadsheet can be faster. The data lives in two files: [`data/bars.csv`](../data/bars.csv) and [`data/happy_hours.csv`](../data/happy_hours.csv). The README has the [full column guide](../README.md#by-editing-the-csv-files).
 
 Here's the example bar as spreadsheet rows.
 
@@ -259,37 +218,24 @@ id,name,address,lat,lng,neighborhood,hours,website,notes,status,last_checked
 the-lantern-room,The Lantern Room,P St NW,38.909700,-77.031600,Logan Circle,Sun-Thu 4pm-1am; Fri-Sat 4pm-2am,https://www.instagram.com/,Happy hour prices at the bar only.,live,2026-12-13
 ```
 
-**menu.csv** (regular prices, one row per drink; `bar_id` matches the bar's `id`)
-
-```csv
-bar_id,category,drink,price,notes
-the-lantern-room,beer,Miller Lite,$6,
-the-lantern-room,beer,Drafts,$8,
-the-lantern-room,wine,House wine,$11,
-the-lantern-room,cocktail,Old Fashioned,$14,
-the-lantern-room,seltzer,High Noon,$8,
-the-lantern-room,spirit,Rail drinks,$9,
-the-lantern-room,na,Athletic Lite,$6,Can
-```
-
-**happy_hours.csv** (one row per happy hour drink)
+**happy_hours.csv** (one row per drink; `bar_id` matches the bar's `id`)
 
 ```csv
 bar_id,days,start,end,category,drink,price,regular_price,notes
-the-lantern-room,Mon-Fri,4pm,7pm,beer,Miller Lite,$3,,
-the-lantern-room,Mon-Fri,4pm,7pm,beer,Drafts,$5,,
-the-lantern-room,Mon-Fri,4pm,7pm,wine,House wine,$6,,
-the-lantern-room,Mon-Fri,4pm,7pm,cocktail,Old Fashioned,$8,,
-the-lantern-room,Mon-Fri,4pm,7pm,spirit,Rail drinks,$5,,
-the-lantern-room,Sun-Thu,10pm,close,any,,$2 off,,Late night: every drink
+the-lantern-room,Mon-Fri,4pm,7pm,beer,Miller Lite,$3,$6,
+the-lantern-room,Mon-Fri,4pm,7pm,beer,Drafts,$5,$8,
+the-lantern-room,Mon-Fri,4pm,7pm,wine,House wine,$6,$11,
+the-lantern-room,Mon-Fri,4pm,7pm,cocktail,Old Fashioned,$8,$14,
+the-lantern-room,Mon-Fri,4pm,7pm,spirit,Rail drinks,$5,$9,
+the-lantern-room,Sun-Thu,10pm,close,spirit,Rail drinks,$4,$9,Late night
 ```
 
-An empty `regular_price` takes the price from `menu.csv` when the drink name matches. In the `hours` cell, separate groups of days with `;` and write times with am/pm. If a cell has commas in it, Google Sheets and Excel add the quotes for you.
+`regular_price` is the drink's usual price and is required on every row. In the `hours` cell, separate groups of days with `;` and write times with am/pm. If a cell has commas in it, Google Sheets and Excel add the quotes for you.
 
 Steps:
 1. On GitHub, open each file in `data/` and click the download button (**Download raw file**). Open both in Google Sheets or Excel, or import them in Google Sheets with **File › Import › Upload**.
 2. Add rows. Keep the header row and the column order. For the `id`, use lowercase letters, numbers and dashes, like `the-lantern-room`. Each bar needs a different id, and you shouldn't change an id once testers use it.
-3. Export each sheet as **CSV** (Google Sheets: **File › Download › Comma-separated values**), and name the files exactly `bars.csv`, `menu.csv` and `happy_hours.csv`.
+3. Export each sheet as **CSV** (Google Sheets: **File › Download › Comma-separated values**), and name the files exactly `bars.csv` and `happy_hours.csv`.
 4. On GitHub, open the `data` folder and choose **Add file › Upload files**. Drag the files in and click **Commit changes**. This replaces the old ones.
 5. Open the **Actions** tab. A green check means the bars are live. A red ❌ means a row has a problem: click into the run to see the file, line number and what to fix. Until it's fixed, testers keep the last version that worked.
 
