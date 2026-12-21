@@ -241,13 +241,24 @@ export function buildModel(barsCSV, hhCSV) {
     if (r.last_checked && !/^\d{4}-\d{2}-\d{2}$/.test(r.last_checked)) warn(F, L, `"${r.name}" last_checked should look like 2026-12-13`);
     let hours = [];
     try { hours = parseHours(r.hours); } catch (e) { err(F, L, `"${r.name}" opening hours: ${e.message}`); }
-    const bar = { ...r, lat, lng, status: status === 'hidden' ? 'hidden' : 'live', hours, hh: [] };
+    const bar = { ...r, lat, lng, status: status === 'hidden' ? 'hidden' : 'live', hours, hh: [], usual: [] };
     bars.push(bar); byId.set(r.id, bar);
   }
   for (const r of H.records) {
     const F = 'data/happy_hours.csv', L = r._line;
     const bar = byId.get(r.bar_id);
     if (!bar) { err(F, L, r.bar_id ? `bar_id "${r.bar_id}" is not in bars.csv` : 'bar_id is empty'); continue; }
+    // No days, times or happy hour price: a drink at its usual price only (it has no happy hour). It goes in
+    // bar.usual, not bar.hh, so nothing that works with happy hours ever sees it.
+    if (isUsualOnly(r)) {
+      try {
+        const u = { ...r, cat: normCategory(r.category), reg: r.regular_price ? parsePrice(r.regular_price) : null, usualOnly: true };
+        if (!u.reg) throw new Error(`${u.drink || CATS[u.cat].label} needs a happy hour (days, start, end and price) or a usual price`);
+        if (u.reg.kind !== 'fixed') throw new Error(`${u.drink || CATS[u.cat].label} usual price "${r.regular_price}" should be a plain price like $8`);
+        bar.usual.push(u);
+      } catch (e) { err(F, L, `${bar.name}: ${e.message}`); }
+      continue;
+    }
     try {
       const h = {
         ...r,
@@ -272,6 +283,9 @@ export function buildModel(barsCSV, hhCSV) {
   }
   return { bars, problems };
 }
+
+// A happy_hours.csv row with no days, start, end or happy hour price is a drink at its usual price only.
+export const isUsualOnly = r => !['days', 'start', 'end', 'price'].some(k => String(r[k] ?? '').trim());
 
 /* ---------- time logic ---------- */
 
@@ -325,19 +339,21 @@ function pickIn(bar, t, ok, hhOnly, max) {
   if (now.length || hhOnly) return now[0] || null;
   return usualPrices(bar, t).filter(ok).map(usualOffer).filter(okPrice).sort(byOffer)[0] || null;
 }
-// Usual prices: the bar's drinks at their usual price (regular_price on each happy hour row), so a bar
-// has prices outside happy hour too. One per drink. Pass t to leave out drinks whose happy hour is on at t.
+// Usual prices: the bar's drinks at their usual price (regular_price on each happy hour row, plus drinks
+// with no happy hour), so a bar has prices outside happy hour too. One per drink. Pass t to leave out
+// drinks whose happy hour is on at t. Notes come only from usual-price-only rows (a happy hour row's
+// notes are about the deal).
 export function usualPrices(bar, t) {
   const key = x => x.cat + '|' + (x.drink || '').trim().toLowerCase();
   const onNow = new Set(t ? bar.hh.filter(h => isOn(h, t)).map(key) : []);
   const out = [], seen = new Set();
-  for (const h of bar.hh) {
+  for (const h of [...bar.hh, ...(bar.usual || [])]) {
     const k = key(h);
-    if (!h.reg || onNow.has(k) || seen.has(k)) continue;
+    if (!h.reg || h.reg.kind !== 'fixed' || onNow.has(k) || seen.has(k)) continue;
     // "Beer, usually $8" with no drink name adds nothing when a named beer at $8 is already listed
     if (!h.drink && out.some(u => u.cat === h.cat && u.price === h.reg.value)) continue;
     seen.add(k);
-    out.push({ bar_id: bar.id, category: h.category, cat: h.cat, drink: h.drink, price: h.reg.value, usual: true });
+    out.push({ bar_id: bar.id, category: h.category, cat: h.cat, drink: h.drink, price: h.reg.value, notes: h.usualOnly ? h.notes || '' : '', usual: true });
   }
   return out;
 }

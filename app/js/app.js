@@ -232,7 +232,7 @@ function renderDetail(b) {
   const groups = new Map();
   for (const h of b.hh) { const k = h.days.join() + '|' + h.start + '|' + h.endLabel; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
   const row = h => `<div class="dl"><span class="em">${CATS[h.cat].emoji}</span><span><b>${esc(title(h))}</b>${h.notes ? `<small>${esc(h.notes)}</small>` : ''}</span><span class="pr">${hhPrice(h)}</span></div>`;
-  const urow = u => `<div class="dl"><span class="em">${CATS[u.cat].emoji}</span><span><b>${esc(title(u))}</b></span><span class="pr">${esc(money(u.price))}</span></div>`;
+  const urow = u => `<div class="dl"><span class="em">${CATS[u.cat].emoji}</span><span><b>${esc(title(u))}</b>${u.notes ? `<small>${esc(u.notes)}</small>` : ''}</span><span class="pr">${esc(money(u.price))}</span></div>`;
   // Drinks on happy hour right now are listed above with the usual price crossed out, so they're left out here.
   const usual = usualPrices(b, closed ? null : t).sort((x, y) => catOrder(x.cat) - catOrder(y.cat) || x.price - y.price);
   const status = openStatus(b, t);

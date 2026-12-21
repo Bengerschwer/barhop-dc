@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import {
   CATS, DAYS, BAR_COLUMNS, HH_COLUMNS, parseCSV, toCSV, parseDays, daysLabel, parseTime, timeLabel,
-  parsePrice, normCategory, buildModel, slugify, localDateISO, money, parseHours, hoursByDay,
+  parsePrice, normCategory, buildModel, slugify, localDateISO, money, parseHours, hoursByDay, isUsualOnly,
 } from './data.js';
 
 const $ = s => document.querySelector(s);
@@ -127,9 +127,18 @@ async function load() {
 // price for), but still shows "Needs info": switching it to Live needs them all.
 const USUAL_MISSING = 'Enter the usual price, like $8';
 const isHidden = x => (x.row.status || '').toLowerCase() === 'hidden';
+// A card is either a happy hour deal or a drink at its usual price only (no days, times or happy hour
+// price in the CSV). _usual is the card's switch while editing; rows loaded from the CSV go by their cells.
+const usualOnly = h => h._usual ?? isUsualOnly(h);
 function hhProblems(h) {
   const p = [];
   const tr = (f, m) => { try { f(); } catch (e) { p.push(m || e.message); } };
+  if (usualOnly(h)) {
+    tr(() => normCategory(h.category));
+    if (!h.regular_price) p.push('Enter the usual price, like $8 (a drink with no happy hour needs one)');
+    else tr(() => { if (parsePrice(h.regular_price).kind !== 'fixed') throw 0; }, 'Usual price should be a plain price like $8');
+    return p;
+  }
   tr(() => parseDays(h.days), 'Pick at least one day');
   tr(() => parseTime(h.start), h.start ? undefined : 'Pick a start time');
   tr(() => parseTime(h.end, { end: true }), h.end ? undefined : 'Pick an end time');
@@ -258,12 +267,12 @@ function renderList() {
     .sort((a, b) => (a.row.name || '').localeCompare(b.row.name || ''));
   const live = S.model.bars.filter(x => (x.row.status || 'live') !== 'hidden').length;
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  $('#count').textContent = `${S.model.bars.length} bars · ${live} live · ${plural(S.model.bars.reduce((n, x) => n + x.hh.length, 0), 'happy hour deal')}`;
+  $('#count').textContent = `${S.model.bars.length} bars · ${live} live · ${plural(S.model.bars.reduce((n, x) => n + x.hh.length, 0), 'drink price')}`;
   $('#bars').innerHTML = bars.map(x => {
     const d = S.dirty[x.k];
     return `<li><button class="row" data-k="${esc(x.k)}" aria-current="${x.k === S.sel}">
       <b>${esc(x.row.name || 'New bar')}${d === 'delete' ? '<span class="tag dirty del">Will be removed</span>' : d ? '<span class="tag dirty">Unsaved</span>' : ''}${hasProblems(x) ? '<span class="tag bad">Needs info</span>' : ''}${(x.row.status || '').toLowerCase() === 'hidden' ? '<span class="tag">Hidden</span>' : ''}</b>
-      <small>${esc([x.row.neighborhood, plural(x.hh.length, 'deal')].filter(Boolean).join(' · '))}</small></button></li>`;
+      <small>${esc([x.row.neighborhood, drinkCount(x)].filter(Boolean).join(' · '))}</small></button></li>`;
   }).join('') || `<li class="small" style="padding:10px">${S.model.bars.length ? 'No bars match.' : 'No bars yet. Add the first one.'}</li>`;
 }
 function selectBar(k) {
@@ -277,7 +286,14 @@ function addBar() {
   selectBar(k);
   $('#f-search')?.focus();
 }
-const newHH = from => ({ bar_id: '', days: from?.days || 'Mon-Fri', start: from?.start || '4pm', end: from?.end || '7pm', category: from?.category || 'beer', drink: '', price: '', regular_price: '', notes: '' });
+// "3 deals", "3 deals, 2 usual prices", "2 usual prices"
+function drinkCount(x) {
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const u = x.hh.filter(usualOnly).length, d = x.hh.length - u;
+  return [d || !u ? plural(d, 'deal') : '', u ? plural(u, 'usual price') : ''].filter(Boolean).join(', ');
+}
+const newUsual = from => ({ bar_id: '', days: '', start: '', end: '', category: from?.category || 'beer', drink: '', price: '', regular_price: '', notes: '', _usual: true });
+const newHH = from => ({ bar_id: '', days: from?.days || 'Mon-Fri', start: from?.start || '4pm', end: from?.end || '7pm', category: from?.category || 'beer', drink: '', price: '', regular_price: '', notes: '', _usual: false });
 
 let emap = null, emarker = null;
 function renderForm() {
@@ -319,10 +335,10 @@ function renderForm() {
     <div id="hours"></div>
     <div class="addrow"><button class="btn" id="addHours">+ Add opening hours</button></div>
     <p class="small" id="hoursSum"></p>
-    <h3 class="sec">Happy hour deals</h3>
-    <p class="lead">One card per drink deal. Bars with several deals at the same time (like $4 drafts and $6 wine, 4–7 PM) get one card each. New cards copy the days and times of the card above. Every card needs the drink's <b>usual price</b>: testers see it on the map the rest of the time the bar is open.</p>
+    <h3 class="sec">Happy hour deals and usual prices</h3>
+    <p class="lead">One card per drink deal. Bars with several deals at the same time (like $4 drafts and $6 wine, 4–7 PM) get one card each. New cards copy the days and times of the last happy hour card. Every card needs the drink's <b>usual price</b>: testers see it on the map the rest of the time the bar is open. A drink with no happy hour gets a <b>Usual price only</b> card.</p>
     <div id="hhs"></div>
-    <div class="addrow"><button class="btn" id="addHH">+ Add a happy hour deal</button></div>
+    <div class="addrow"><button class="btn" id="addHH">+ Add a happy hour deal</button> <button class="btn alt" id="addUsual">+ Add a drink with no happy hour</button></div>
     <ul class="probs" id="barProbs" style="margin-top:14px"></ul>`;
   initFormMap(x);
   renderHours(); renderHHs(); renderBarProbs();
@@ -362,29 +378,30 @@ function renderBarProbs() {
 function renderHHs() {
   const x = cur();
   $('#hhs').innerHTML = x.hh.map((h, i) => {
-    const days = safeDays(h.days), cat = catOf(h);
-    return `<div class="hh" data-i="${i}">
+    const days = safeDays(h.days), cat = catOf(h), u = usualOnly(h);
+    return `<div class="hh${u ? ' usual' : ''}" data-i="${i}">
       <div class="pv">${pvHTML(h, i)}</div>
-      <div class="days" role="group" aria-label="Days">${WEEK.map(d => `<button data-day="${d}" aria-pressed="${days.includes(d)}">${DAYS[d]}</button>`).join('')}
-        <button class="q" data-qd="1,2,3,4,5">Weekdays</button><button class="q" data-qd="0,6">Weekends</button><button class="q" data-qd="0,1,2,3,4,5,6">Every day</button></div>
+      <div class="seg" role="group" aria-label="Kind of price"><button data-mode="hh" aria-pressed="${!u}">Happy hour deal</button><button data-mode="usual" aria-pressed="${u}">Usual price only</button></div>
+      ${u ? '' : `<div class="days" role="group" aria-label="Days">${WEEK.map(d => `<button data-day="${d}" aria-pressed="${days.includes(d)}">${DAYS[d]}</button>`).join('')}
+        <button class="q" data-qd="1,2,3,4,5">Weekdays</button><button class="q" data-qd="0,6">Weekends</button><button class="q" data-qd="0,1,2,3,4,5,6">Every day</button></div>`}
       <div class="g4">
-        <label>Starts<select data-h="start">${timeOptions(h.start, false)}</select></label>
-        <label>Ends<select data-h="end">${timeOptions(h.end, true)}</select></label>
+        ${u ? '' : `<label>Starts<select data-h="start">${timeOptions(h.start, false)}</select></label>
+        <label>Ends<select data-h="end">${timeOptions(h.end, true)}</select></label>`}
         <label class="w2">Drink type${catSelect('data-h="category"', cat)}</label>
         <label class="w2">Specific drink (optional)<input type="text" data-h="drink" value="${esc(h.drink)}" placeholder="${drinkHint(cat)}"></label>
-        <label>Happy hour price<input type="text" data-h="price" value="${esc(h.price)}" placeholder="$5, $2 off, 50% off" inputmode="text"></label>
+        ${u ? '' : `<label>Happy hour price<input type="text" data-h="price" value="${esc(h.price)}" placeholder="$5, $2 off, 50% off" inputmode="text"></label>`}
         <label>Usual price<input type="text" data-h="regular_price" value="${esc(h.regular_price)}" placeholder="$8" inputmode="decimal"></label>
-        <label class="w2" style="grid-column:1/-1">Note (optional)<input type="text" data-h="notes" value="${esc(h.notes)}" placeholder="e.g. Drafts only, bar seating only"></label>
+        <label class="w2" style="grid-column:1/-1">Note (optional)<input type="text" data-h="notes" value="${esc(h.notes)}" placeholder="${u ? 'e.g. Bottles and cans' : 'e.g. Drafts only, bar seating only'}"></label>
       </div>
       <ul class="probs">${probsHTML(h)}</ul></div>`;
-  }).join('') || '<p class="small">No happy hour deals yet.</p>';
+  }).join('') || '<p class="small">No drinks yet.</p>';
 }
 function catOf(h) { try { return normCategory(h.category); } catch { return 'beer'; } }
 function pvHTML(h, i) {
   const cat = catOf(h);
-  let price = '', usual = ''; try { price = parsePrice(h.price).long; } catch { }
+  let price = '', usual = ''; try { if (!usualOnly(h)) price = parsePrice(h.price).long; } catch { }
   try { const u = parsePrice(h.regular_price); if (u.kind === 'fixed') usual = 'usually ' + money(u.value); } catch { }
-  let when = ''; try { when = `${daysLabel(parseDays(h.days))}, ${timeLabel(parseTime(h.start))} – ${timeLabel(parseTime(h.end, { end: true }), h.end)}`; } catch { }
+  let when = ''; try { when = usualOnly(h) ? 'Usual price only, no happy hour' : `${daysLabel(parseDays(h.days))}, ${timeLabel(parseTime(h.start))} – ${timeLabel(parseTime(h.end, { end: true }), h.end)}`; } catch { }
   return `<span class="em">${CATS[cat].emoji}</span><span class="t">${esc(h.drink || CATS[cat].label)} ${price ? '· ' + esc(price) : ''}${usual ? ' · ' + esc(usual) : ''}<br><span class="small">${esc(when)}</span></span>
     <button class="link" data-dup="${i}">Copy</button><button class="link danger" data-rm="${i}">Remove</button>`;
 }
@@ -565,8 +582,18 @@ document.addEventListener('click', e => {
   else if (t.id === 'backList') { S.sel = null; $('#ed').classList.remove('has-sel'); renderList(); renderForm(); }
   else if (t.dataset.status) { x.row.status = t.dataset.status; touch(x); t.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t)); }
   else if (t.id === 'today') { x.row.last_checked = localDateISO(); $('#f-checked').value = x.row.last_checked; touch(x); }
-  else if (t.id === 'addHH') { x.hh.push(newHH(x.hh[x.hh.length - 1])); touch(x); renderHHs(); $(`.hh[data-i="${x.hh.length - 1}"] [data-h="drink"]`)?.focus(); }
-  else if (t.dataset.dup) { const i = +t.dataset.dup; x.hh.splice(i + 1, 0, { ...x.hh[i] }); touch(x); renderHHs(); }
+  else if (t.id === 'addHH') { x.hh.push(newHH(x.hh.filter(h => !usualOnly(h)).pop())); touch(x); renderHHs(); $(`.hh[data-i="${x.hh.length - 1}"] [data-h="drink"]`)?.focus(); }
+  else if (t.id === 'addUsual') { x.hh.push(newUsual(x.hh[x.hh.length - 1])); touch(x); renderHHs(); $(`.hh[data-i="${x.hh.length - 1}"] [data-h="drink"]`)?.focus(); }
+  else if (t.dataset.mode) {
+    // Switching a card to "Usual price only" clears its days, times and happy hour price (kept aside, so
+    // switching back restores them); a new happy hour card copies the last one's days and times.
+    const h = x.hh[+t.closest('.hh').dataset.i], toUsual = t.dataset.mode === 'usual';
+    if (toUsual === usualOnly(h)) return;
+    if (toUsual) { h._was = { days: h.days, start: h.start, end: h.end, price: h.price }; Object.assign(h, { days: '', start: '', end: '', price: '', _usual: true }); }
+    else { const from = h._was || newHH(x.hh.filter(o => o !== h && !usualOnly(o)).pop()); Object.assign(h, { days: from.days, start: from.start, end: from.end, price: from.price || '', _usual: false }); delete h._was; }
+    touch(x); renderHHs();
+  }
+  else if (t.dataset.dup) { const i = +t.dataset.dup; x.hh.splice(i + 1, 0, clone(x.hh[i])); touch(x); renderHHs(); }
   else if (t.dataset.rm) { x.hh.splice(+t.dataset.rm, 1); touch(x); renderHHs(); }
   else if (t.id === 'addHours') {
     // A new row starts with the days no other row covers yet, so Mon–Thu then Fri–Sat takes two taps.

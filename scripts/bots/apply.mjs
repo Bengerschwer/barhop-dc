@@ -2,7 +2,7 @@
 // fresh copy of main right before committing (and again if a teammate published in between), so it
 // re-checks everything against the latest data:
 //   - new bars: skipped if they're in the list by now, or were found by an earlier run
-//   - drafted happy hours: only added to bars that still exist, are still hidden and still have none
+//   - drafted drink prices: only added to bars that still exist, are still hidden and still have none
 //   node scripts/bots/apply.mjs plan.json [commit-message.txt]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseHours } from '../../app/js/data.js';
@@ -45,7 +45,7 @@ if (plan.kind === 'bars') {
   writeTable(FILES.hh, hh);
   writeTable(FILES.reads, reads);
   const n = new Set(plan.bars.filter(p => p.write && p.rows?.length).map(p => p.id)).size;
-  out.message = `Draft happy hours for hidden bars from their websites\n\nThe price reader workflow read ${plan.bars.length} bar website${plan.bars.length === 1 ? '' : 's'} with Claude and drafted\n${out.deals} deal${out.deals === 1 ? '' : 's'} for ${n} bar${n === 1 ? '' : 's'}. They stay hidden until a teammate checks them.\n`;
-  console.log(`Added ${out.deals} drafted deals${out.hours ? ` and opening hours for ${out.hours} bars` : ''}${out.skipped ? `; left ${out.skipped} bars alone (live now, or a teammate entered deals meanwhile)` : ''}.`);
+  out.message = `Draft drink prices for hidden bars from their websites\n\nThe price reader workflow read ${plan.bars.length} bar website${plan.bars.length === 1 ? '' : 's'} with Gemini and drafted\n${out.deals} drink price${out.deals === 1 ? '' : 's'} for ${n} bar${n === 1 ? '' : 's'}. They stay hidden until a teammate checks them.\n`;
+  console.log(`Added ${out.deals} drafted drink prices${out.hours ? ` and opening hours for ${out.hours} bars` : ''}${out.skipped ? `; left ${out.skipped} bars alone (live now, or a teammate entered deals meanwhile)` : ''}.`);
 } else throw new Error(`Unknown plan kind "${plan.kind}"`);
 if (process.argv[3]) writeFileSync(process.argv[3], out.message);

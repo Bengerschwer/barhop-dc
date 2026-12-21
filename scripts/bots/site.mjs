@@ -4,10 +4,12 @@
 import { USER_AGENT, sleep } from './lib.mjs';
 
 const BOT = 'BarhopDCBot';
-const LIMITS = { pages: 6, files: 4, pdfs: 3, htmlBytes: 3e6, pdfBytes: 10e6, imageBytes: 3.5e6, filesBytes: 16e6, pageChars: 30000, totalChars: 100000 };
+// Files go to Gemini inline, base64-encoded (a third bigger), so all files together stay well under its request size limit
+const LIMITS = { pages: 6, files: 4, pdfs: 3, htmlBytes: 3e6, pdfBytes: 10e6, imageBytes: 3.5e6, filesBytes: 12e6, pageChars: 30000, totalChars: 100000 };
 const GAP_MS = +(process.env.CRAWL_GAP_MS ?? 1500);
-// Sites the reader can't use: logins, ordering apps and link lists that need JavaScript
-const SKIP_HOSTS = /(^|\.)(facebook|instagram|twitter|x|tiktok|yelp|tripadvisor|google|linktr|opentable|resy|doordash|ubereats|grubhub|seamless)\.(com|ee)$/i;
+// Sites the reader never opens: Google (Maps), Yelp and Boozy, whose listings we don't copy, plus logins,
+// ordering apps and link lists that need JavaScript. Checked for the bar's website and every link on it.
+const SKIP_HOSTS = /(^|\.)((facebook|instagram|twitter|x|tiktok|yelp|tripadvisor|google|linktr|opentable|resy|doordash|ubereats|grubhub|seamless)\.[a-z]{2,}(\.[a-z]{2})?|goo\.gl|g\.page)$|boozy/i;
 const IMAGE = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 
 const lastHit = new Map();
@@ -130,7 +132,7 @@ export async function readSite(start, log = () => {}) {
   let total = 0, fileBytes = 0, blocked = 0, failed = 0, firstStatus = null, htmlSeen = 0;
   let startUrl;
   try { startUrl = new URL(/^https?:\/\//i.test(start) ? start : 'https://' + start); } catch { return { pages, files, visited, notes: [`"${start}" isn't a web address`], result: 'no-website' }; }
-  if (SKIP_HOSTS.test(startUrl.host)) return { pages, files, visited, notes: [`${startUrl.host} pages need a login or JavaScript, so the reader can't use them`], result: 'no-website' };
+  if (SKIP_HOSTS.test(startUrl.host)) return { pages, files, visited, notes: [`${startUrl.host} is on the reader's skip list (Google Maps, Yelp, Boozy, social media, ordering sites): add the bar's own website in the editor`], result: 'no-website' };
   const home = site(startUrl.host);
   const queue = [{ url: startUrl.href, n: 100, depth: 0 }], seen = new Set([startUrl.href]);
 
@@ -171,7 +173,7 @@ export async function readSite(start, log = () => {}) {
       const file = fileKind(l.url), n = score(l);
       const same = site(new URL(l.url).host) === home;
       // Other sites only for menu files (PDFs on Squarespace or Wix servers are common)
-      if (n <= 0 || (!same && !file) || (l.img && !file)) continue;
+      if (n <= 0 || (!same && !file) || (l.img && !file) || SKIP_HOSTS.test(new URL(l.url).host)) continue;
       seen.add(l.url);
       queue.push({ url: l.url, n: n + (file ? 1 : 0) - q.depth, depth: q.depth + 1, file });
     }

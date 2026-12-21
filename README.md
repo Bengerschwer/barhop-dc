@@ -68,7 +68,7 @@ git push -u origin main
 2. The first time on each device, connect a GitHub token. The editor walks you through it. In short: open [this pre-filled token page](https://github.com/settings/personal-access-tokens/new?name=Barhop+editor&description=Lets+the+Barhop+data+editor+publish+happy+hours&expires_in=90&contents=write), which sets **Contents: Read and write** for you. Under **Repository access**, pick **Only select repositories** and choose this repository, then click **Generate token**. Teammates who are collaborators (not the owner) use a classic token with only the **public_repo** scope instead. The token stays in that browser only.
 3. Click **+ Add bar** and search for the bar by name or address (or tap the map).
 4. Under **Opening hours**, add when the bar is open.
-5. Under **Happy hour deals**, add one card per drink, with its happy hour price and its **usual price**. The usual price is required: it's what testers see the rest of the time the bar is open. New cards copy the days and times of the card above, so a "$4 drafts, $6 wine, $7 cocktails, 4–7 PM" happy hour takes three quick cards.
+5. Under **Happy hour deals and usual prices**, add one card per drink, with its happy hour price and its **usual price**. The usual price is required: it's what testers see the rest of the time the bar is open. New cards copy the days and times of the card above, so a "$4 drafts, $6 wine, $7 cocktails, 4–7 PM" happy hour takes three quick cards. A drink with no happy hour gets a **Usual price only** card (**+ Add a drink with no happy hour**).
 6. Press **Publish to testers.** That makes one commit to `data/`. GitHub checks it and redeploys, and testers see it about a minute later.
 
 Unpublished edits are saved on your device, so closing the tab doesn't lose them. If two people publish at the same time, each person's bars are merged in; nobody overwrites the other.
@@ -77,7 +77,7 @@ Use **Hidden** for a bar you're still checking. It shows at `/?preview` for the 
 
 ### Finding bars and drafting their happy hours automatically
 
-Two buttons in the **Actions** tab do the first draft for many bars at once: **Find bars** adds DC bars from OpenStreetMap (name, address, pin, neighborhood, website, opening hours), and **Read happy hours** has Claude read each new bar's own website and draft its deals and usual prices. Everything they add is **Hidden** until someone checks it in the editor (the list has a **Hidden** / **Needs info** filter) and switches it to Live. The price reader needs a Claude API key saved as a repository secret and costs a few cents per bar. Guide: [docs/finding-bars.md](docs/finding-bars.md).
+Two buttons in the **Actions** tab do the first draft for many bars at once: **Find bars** adds DC bars from OpenStreetMap (name, address, pin, neighborhood, website, opening hours), and **Read happy hours** has Google's Gemini read each new bar's own website (pages, PDF menus and menu pictures) and draft its drinks: happy hour and usual prices, and opening hours. Everything they add is **Hidden** until someone checks it in the editor (the list has a **Hidden** / **Needs info** filter) and switches it to Live. Both are free: the price reader uses Gemini's free tier, with a key from a project that has no billing, saved as the `GEMINI_API_KEY` repository secret. Guide: [docs/finding-bars.md](docs/finding-bars.md).
 
 ### By editing the CSV files
 
@@ -98,19 +98,21 @@ You can also edit `data/bars.csv` and `data/happy_hours.csv` directly on GitHub 
 | status | | `live` or `hidden` | blank means live |
 | last_checked | | `2026-12-13` | when someone last confirmed the prices; shown to testers |
 
-**data/happy_hours.csv** (one row per drink deal)
+**data/happy_hours.csv** (one row per drink: a happy hour deal, or a drink at its usual price only)
 
 | column | required | examples |
 |---|---|---|
 | bar_id | yes | the bar's `id` |
-| days | yes | `Mon-Fri`, `Daily`, `Weekends`, `Tue-Thu`, `Mon, Wed, Fri`, `Fri-Sun` |
-| start | yes | `4pm`, `4:30pm`, `16:00` (a bare `4` means 4 PM) |
-| end | yes | `7pm`, `1am`, `close` (close counts as 2 AM; times past midnight carry over to the next day) |
+| days | yes* | `Mon-Fri`, `Daily`, `Weekends`, `Tue-Thu`, `Mon, Wed, Fri`, `Fri-Sun` |
+| start | yes* | `4pm`, `4:30pm`, `16:00` (a bare `4` means 4 PM) |
+| end | yes* | `7pm`, `1am`, `close` (close counts as 2 AM; times past midnight carry over to the next day) |
 | category | yes | see the categories below |
 | drink | | `Coors Light`, `Mojito`, `Rail drinks`; leave blank for the whole category |
-| price | yes | `$5`, `$5.50`, `$2 off`, `50% off`, `half price`: the happy hour price |
+| price | yes* | `$5`, `$5.50`, `$2 off`, `50% off`, `half price`: the happy hour price |
 | regular_price | yes | `$8`: the drink's **usual price**, a plain price. Shown crossed out during happy hour, and on the map the rest of the time the bar is open. |
 | notes | | `Drafts only` |
+
+\* For a drink with **no happy hour**, leave `days`, `start`, `end` and `price` all blank and fill in `regular_price`: the row is a usual price only, like `example-taproom,,,,beer,Bottled beer,,$7,Bottles and cans` (a fictional bar). A row with only some of them filled in is an error.
 
 **Categories** (the `category` column)
 
@@ -156,7 +158,7 @@ It opens full-screen like a regular app and shows a tip about adding it to the H
 
 ## Running it on your computer
 
-You need Node.js 18 or newer. The app needs no packages; only the price reader (`scripts/bots/read-prices.mjs`) needs `npm install`, for the Anthropic SDK.
+You need Node.js 18 or newer. Nothing to install: the app, the scripts and the price reader use no packages.
 
 ```bash
 npm run dev
@@ -183,7 +185,7 @@ data/                  bars and drink prices (edit these)
 bot-log/               what the bar finder and price reader have done (so they don't repeat themselves)
 supabase/setup.sql     the database for vibe reports and the survey: tables, rules and functions (run in Supabase)
 scripts/               validate.mjs (data check), build.mjs, serve.mjs (local preview)
-scripts/bots/          the bar finder (OpenStreetMap) and price reader (bar websites + Claude)
+scripts/bots/          the bar finder (OpenStreetMap) and price reader (bar websites + Gemini free tier)
 .github/workflows/     publish.yml (check + deploy on push), check.yml (check pull requests),
                        find-bars.yml and read-prices.yml (run by hand from the Actions tab)
 ```
@@ -193,6 +195,6 @@ scripts/bots/          the bar finder (OpenStreetMap) and price reader (bar webs
 - **Map tiles** come from OpenStreetMap's own tile servers, which need no key and are fine for a beta with friends. Their [usage policy](https://operations.osmfoundation.org/policies/tiles/) asks heavier apps to use their own provider, so a public launch needs a tile provider account (for example CARTO, MapTiler, Stadia or Mapbox, which all require an API key); change the URL in `app/js/app.js` and `app/js/editor.js`.
 - **Address search** in the editor uses OpenStreetMap's free Nominatim service, which allows light use (one search per click is fine). It doesn't know every bar by name; the street address or a tap on the map always works.
 - **Everything in the repository is public**, including `data/`. Keep notes factual.
-- **Bars found automatically** come from OpenStreetMap (© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright)), and their draft prices from each bar's own website as read by Claude. Websites go stale and menus get misread, so a person checks every bar before it goes live. See [docs/finding-bars.md](docs/finding-bars.md).
+- **Bars found automatically** come from OpenStreetMap (© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright)), and their draft prices from each bar's own website as read by Gemini. Websites go stale and menus get misread, so a person checks every bar before it goes live. See [docs/finding-bars.md](docs/finding-bars.md).
 - **Vibe reports** are tied to a phone, not a person, and the "at the bar" check runs in the app. That's fine for friends, but a public launch with real rewards needs accounts. See [docs/vibe-reports.md](docs/vibe-reports.md#limits-of-this-beta-version).
 - **Bar-side pricing** (bars changing their own prices live, flash deals) isn't part of this beta. The data is entered by the team. The next step for that would be bar accounts and a real database.

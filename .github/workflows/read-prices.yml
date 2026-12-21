@@ -1,14 +1,15 @@
-# Price reader: opens the websites of hidden bars that have no deals yet, has Claude read their
-# happy hour and drink pages, and saves draft deals (with usual prices when the site lists them)
-# and opening hours. Needs the ANTHROPIC_API_KEY repository secret. Run it from the Actions tab:
-# Read happy hours › Run workflow. Guide: docs/finding-bars.md
+# Price reader: opens the websites of hidden bars that have no drinks yet, has Gemini (Google's API,
+# free tier) read their drink pages, PDF menus and menu images, and saves draft drink prices (happy hour
+# and usual) and opening hours. Needs the GEMINI_API_KEY repository secret, made in Google AI Studio for
+# a project with no billing. It stops cleanly at the free daily limit; the next run continues.
+# Run it from the Actions tab: Read happy hours › Run workflow. Guide: docs/finding-bars.md
 name: Read happy hours
 
 on:
   workflow_dispatch:
     inputs:
       how_many:
-        description: 'How many hidden bars to read (up to 50; each costs roughly 5 to 30 cents)'
+        description: 'How many hidden bars to read (up to 100; it stops early at the free daily limit)'
         required: false
         default: '10'
       bars:
@@ -16,7 +17,7 @@ on:
         required: false
         default: ''
       dry_run:
-        description: "Dry run: show the drafts but don't save them (Claude still runs)"
+        description: "Dry run: show the drafts but don't save them (Gemini still runs)"
         type: boolean
         default: false
 
@@ -31,17 +32,15 @@ concurrency:
 jobs:
   read:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: Read bar websites with Claude
+      - name: Read bar websites with Gemini
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HOW_MANY: ${{ inputs.how_many }}
           BARS: ${{ inputs.bars }}
         run: node scripts/bots/read-prices.mjs --plan "$RUNNER_TEMP/plan.json"

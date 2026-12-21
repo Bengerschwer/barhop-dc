@@ -105,7 +105,7 @@ While the bar is closed, testers see no prices for it and its pin turns into a f
 
 ## 4. Add the drinks: one card per drink
 
-Each drink is its own card, under **Happy hour deals**. A card has the drink's happy hour price and days, and its **usual price**. Testers see the happy hour price during happy hour, and the usual price the rest of the time the bar is open, so every bar has a price on the map all evening, not just from 4 to 7.
+Each drink is its own card, under **Happy hour deals and usual prices**. A card has the drink's happy hour price and days, and its **usual price**. Testers see the happy hour price during happy hour, and the usual price the rest of the time the bar is open, so every bar has a price on the map all evening, not just from 4 to 7.
 
 Tap **+ Add a happy hour deal** and fill it in:
 
@@ -140,6 +140,8 @@ The same drink can be on several cards (one per window); testers see its usual p
 The top of every card shows how it will read in the app, for example "Miller Lite · $3 · usually $6, Mon–Fri, 4 PM – 7 PM". If something is missing or can't be read, red text under the card says what to fix, like "Enter the usual price, like $8", and the bar shows **Needs info** in the list.
 
 Other buttons: **Copy** duplicates a card (handy for the same drink at another time), and **Remove** deletes one.
+
+**Drinks with no happy hour.** Tap **+ Add a drink with no happy hour** for a drink that's only on the regular menu, like a cocktail that's never discounted. Its card is switched to **Usual price only**, so it has no days, times or happy hour price: just the drink type, the drink, its usual price and a note. Testers see it with the bar's usual prices. The switch at the top of every card (**Happy hour deal** / **Usual price only**) turns one kind into the other.
 
 ---
 
@@ -202,6 +204,8 @@ Pick the most specific type. "High Noons $5" is a Seltzer deal, not All drinks.
 | A drink sold in two sizes | One card per size, with the size in the drink name: "Miller Lite pint" and "Miller Lite pitcher" |
 | Food specials | Not shown in the app yet. Add them to the bar's **Notes for testers** |
 | A brand you can't classify | Pick the closest type: hard cider under Beer, sake under Wine |
+| A drink that's never on happy hour | **+ Add a drink with no happy hour**: a **Usual price only** card with its usual price |
+| Many drinks of one type at one price, like "$5 select beers" | One card named `Select beers` with the price, and the beers in the note. The price reader writes these as **Select Beer** with each drink and price in the note |
 
 ---
 
@@ -228,9 +232,10 @@ the-lantern-room,Mon-Fri,4pm,7pm,wine,House wine,$6,$11,
 the-lantern-room,Mon-Fri,4pm,7pm,cocktail,Old Fashioned,$8,$14,
 the-lantern-room,Mon-Fri,4pm,7pm,spirit,Rail drinks,$5,$9,
 the-lantern-room,Sun-Thu,10pm,close,spirit,Rail drinks,$4,$9,Late night
+the-lantern-room,,,,cocktail,Espresso martini,,$15,
 ```
 
-`regular_price` is the drink's usual price and is required on every row. In the `hours` cell, separate groups of days with `;` and write times with am/pm. If a cell has commas in it, Google Sheets and Excel add the quotes for you.
+`regular_price` is the drink's usual price and is required on every row. For a drink with no happy hour (the last row), leave `days`, `start`, `end` and `price` all blank. In the `hours` cell, separate groups of days with `;` and write times with am/pm. If a cell has commas in it, Google Sheets and Excel add the quotes for you.
 
 Steps:
 1. On GitHub, open each file in `data/` and click the download button (**Download raw file**). Open both in Google Sheets or Excel, or import them in Google Sheets with **File › Import › Upload**.
