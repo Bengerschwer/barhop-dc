@@ -155,7 +155,7 @@ Your changes are saved on your device as you type, but testers don't see them un
 
 <img src="images/08-map.png" width="320" alt="The app's map with coral happy hour pins, the Happy hours only switch, drink types and the price slider">
 
-Testers can narrow the map at the top: **Happy hours only** hides usual prices, the drink types show only those kinds of drink (tap several, like Beer and Wine, to see either; **All drinks** clears them), and the **price slider** hides anything above the price they pick.
+Testers can narrow the map at the top: **Happy hours only** shows just the bars in happy hour right now (or at the time picked under **Now**), the drink types show only those kinds of drink (tap several, like Beer and Wine, to see either; **All drinks** clears them), and the **price slider** hides anything above the price they pick.
 
 Tapping the bar shows what's on now with the usual prices crossed out, then its weekly happy hours. After happy hour, at 9 PM, the same bar's pin shows its usual prices, and its page lists them under the late-night deal coming up at 10:
 

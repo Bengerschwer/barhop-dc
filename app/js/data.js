@@ -297,15 +297,17 @@ export function effPrice(h) {
 const priceRank = d => d.kind === 'fixed' ? d.value : d.kind === 'off' ? 100 - d.value : d.kind === 'pct' ? 200 - d.value : 300;
 export const byPrice = (a, b) => (effPrice(a) ?? 1000 + priceRank(a.deal)) - (effPrice(b) ?? 1000 + priceRank(b.deal));
 
-// One thing a bar offers right now: a happy hour deal (on now or later today) or a drink at its usual price.
+// One thing a bar offers at a time: a happy hour deal that's on, or a drink at its usual price.
 // price = what you pay (null if unknown); short = pin text; long = list text.
-const hhOffer = (h, state) => { const p = effPrice(h); return { type: 'hh', state, item: h, price: p, short: p != null ? money(p) : h.deal.short, long: h.deal.long }; };
+const hhOffer = h => { const p = effPrice(h); return { type: 'hh', state: 'now', item: h, price: p, short: p != null ? money(p) : h.deal.short, long: h.deal.long }; };
 const usualOffer = u => ({ type: 'usual', state: 'usual', item: u, price: u.price, short: money(u.price), long: money(u.price) });
 const byOffer = (a, b) => (a.price ?? 1000) - (b.price ?? 1000) || (a.type === 'hh' && b.type === 'hh' ? byPrice(a.item, b.item) : 0);
 
 // What a bar's pin shows at time t. Options: cats (drink filter, [] = all), hhOnly, max (price limit, null = any).
-// Order: a happy hour on now beats a usual price, which beats a happy hour later today.
-// A bar whose opening hours say it's closed at t shows no happy hour or usual price, only a later happy hour.
+// A happy hour on at t beats a usual price. With hhOnly, only a happy hour on at t counts.
+// Happy hours that haven't started (or have ended) never show: the founders want pins to show only prices
+// you can get at that time; "Plan ahead" (a chosen day and time) shows the happy hours on then.
+// A bar whose opening hours say it's closed at t shows nothing.
 // With a price limit, only drinks with a known price at or under it count.
 export function pick(bar, t, { cats = [], hhOnly = false, max = null } = {}) {
   cats = catList(cats);
@@ -315,18 +317,11 @@ export function pick(bar, t, { cats = [], hhOnly = false, max = null } = {}) {
   return pickIn(bar, t, x => matches(x, cats) && !(x.usual && x.cat === 'any'), hhOnly, max);
 }
 function pickIn(bar, t, ok, hhOnly, max) {
+  if (isOpen(bar, t) === false) return null; // null = hours unknown, so treated as open
   const okPrice = o => max == null || (o.price != null && o.price <= max + 1e-9);
-  const open = isOpen(bar, t); // null = hours unknown, so treated as open
-  const hh = bar.hh.filter(ok);
-  const now = open === false ? [] : hh.filter(h => isOn(h, t)).map(h => hhOffer(h, 'now')).filter(okPrice).sort(byOffer);
-  if (now.length) return now[0];
-  if (!hhOnly && open !== false) {
-    const usual = usualPrices(bar, t).filter(ok).map(usualOffer).filter(okPrice).sort(byOffer);
-    if (usual.length) return usual[0];
-  }
-  const later = hh.filter(h => laterToday(h, t)).map(h => hhOffer(h, 'later')).filter(okPrice)
-    .sort((a, b) => a.item.start - b.item.start || byOffer(a, b));
-  return later[0] || null;
+  const now = bar.hh.filter(h => ok(h) && isOn(h, t)).map(hhOffer).filter(okPrice).sort(byOffer);
+  if (now.length || hhOnly) return now[0] || null;
+  return usualPrices(bar, t).filter(ok).map(usualOffer).filter(okPrice).sort(byOffer)[0] || null;
 }
 // Usual prices: the bar's drinks at their usual price (regular_price on each happy hour row), so a bar
 // has prices outside happy hour too. One per drink. Pass t to leave out drinks whose happy hour is on at t.

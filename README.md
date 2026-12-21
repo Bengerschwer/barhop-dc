@@ -4,12 +4,13 @@ A live map of drink prices and happy hours in Washington, DC. Each pin shows a d
 
 - **coral** pins are a happy hour on now
 - **cream** pins are a drink at its usual price, outside happy hour
-- **outlined** pins are a happy hour starting later today
 - a small **dot** means nothing to show right now (a fainter dot: the bar is closed)
+
+Pins only show prices you can get at that moment. A happy hour that starts later shows on the bar's page, not the map; **Now › Plan ahead** shows the map at another day and time.
 
 Bars with opening hours only show prices while they're open.
 
-At the top of the map, testers pick one or more drink types (beer, cocktails, wine, seltzer, shots and spirits, non-alcoholic); tapping a type turns it on or off, and **All drinks** clears them. They can also switch on **Happy hours only**, or slide the **price** down to see only drinks under, say, $8.
+At the top of the map, testers pick one or more drink types (beer, cocktails, wine, seltzer, shots and spirits, non-alcoholic); tapping a type turns it on or off, and **All drinks** clears them. They can also switch on **Happy hours only** to see just the bars in happy hour right now (or at the time they picked), or slide the **price** down to see only drinks under, say, $8.
 
 Testers at a bar can also **share the vibe**: how crowded it is (1–10), the cover, the line and the music, for points: 5 for the crowd and 5 more for each other detail, up to 20 a report. A **❗** on a pin means the bar is packed (8 or more); **💤** means it's quiet (3 or less). The details are on the bar's page. This needs a free Supabase database; see [docs/vibe-reports.md](docs/vibe-reports.md).
 
@@ -122,9 +123,9 @@ All times are DC time, whatever time zone a tester's phone is set to.
 **What a pin shows.** For each bar the app picks one price, in this order:
 1. The cheapest happy hour drink on now (coral pin).
 2. Otherwise the cheapest usual price (cream pin), unless **Happy hours only** is on.
-3. Otherwise the next happy hour starting later today (outlined pin).
+3. Otherwise nothing: a happy hour that hasn't started yet never shows on the map.
 
-Steps 1 and 2 only apply while the bar is open, when its opening hours are entered. The usual price on an **All drinks** happy hour row only counts under the All drinks filter.
+A bar that's closed, by its opening hours, shows nothing. The usual price on an **All drinks** happy hour row only counts under the All drinks filter.
 
 Only drinks matching the chosen drink types and under the price slider count. Under **All drinks**, non-alcoholic prices only show when a bar has nothing else listed. Deals like `$2 off` or `half price` count as the price you'd pay, worked out from the usual price.
 

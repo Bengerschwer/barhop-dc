@@ -6,8 +6,8 @@ Read this before working on the repo. It is the handoff from the session that bu
 
 A beta, tested with friends in Washington, DC: a map of bars where each pin shows a drink-category emoji and a price (🍺 $4).
 
-- **Pin colors:** coral = happy hour on now, cream = a drink at its usual price, dark with a coral outline = happy hour later today, small grey dot = nothing to show (fainter when the bar is closed).
-- **Map filters:** a "Happy hours only" switch pinned at the start of the drink-type chip row, and a price slider ($2–$20, far right = any price) on its own row below. Drink types are multi-select: each chip toggles, "All drinks" clears them (`S.cats`, `[]` = all; picking all six resets to `[]`). Drink types, switch and slider persist in localStorage (`bh-cats`, which replaced the single-choice `bh-filter`; the old value is read once as a migration).
+- **Pin colors:** coral = happy hour on now, cream = a drink at its usual price, small grey dot = nothing to show (fainter when the bar is closed). Pins only show prices you can get at the chosen time: the founders asked (Dec 21, 2026) that happy hours never show unless they're on, so the old "happy hour later today" pin (dark with a coral outline) and list group were removed. Upcoming happy hours still appear on the bar page and in a usual-price card's "happy hour from 4 PM" note.
+- **Map filters:** a compact "Happy hours only" switch (two-line label, so more drink chips fit) pinned at the start of the drink-type chip row; on, only bars in happy hour at the chosen time show, and a price slider ($2–$20, far right = any price) on its own row below. Drink types are multi-select: each chip toggles, "All drinks" clears them (`S.cats`, `[]` = all; picking all six resets to `[]`). Drink types, switch and slider persist in localStorage (`bh-cats`, which replaced the single-choice `bh-filter`; the old value is read once as a migration).
 - **Vibe reports (Dec 2026):** testers at a bar share the crowd (1–10 slider), cover (price optional), line, music genre and a song, for 5 points plus 5 per extra detail (cover, line, music), up to 20 a report. Pins get a reaction-style badge: ❗ at a rounded average crowd of 8+, 💤 at 3 or less. Details are on the bar page. Hidden until `CONFIG.vibe.url`/`key` are set. See "Vibe reports" below and `docs/vibe-reports.md`.
 - **Bar details:** tapping a pin shows the bar: open status, the vibe right now, happy hour drinks with usual prices crossed out, usual prices (minus drinks whose happy hour is on now), the weekly schedule, opening hours, Directions (Apple Maps on iPhone) and a Reviews link (Google Maps search).
 
@@ -36,9 +36,9 @@ An earlier interactive prototype covered the bar side: price steppers, one-tap "
 - **Which price a pin shows** is `pick(bar, t, {cats, hhOnly, max})` in `data.js` (`cats` = list of drink types, `[]` = all; `catList` also accepts a single type or `'all'`):
   1. the cheapest happy hour on now;
   2. else, unless `hhOnly`, the cheapest usual price (offer state `usual`, cream pin);
-  3. else the next happy hour later today.
+  3. else null.
 
-  Steps 1 and 2 are skipped when the bar's hours say it's closed (`isOpen` is false; null when there are no hours). Usual prices come from `usualPrices(bar, t)`: one per drink (category + name), from the happy hour rows, leaving out drinks whose happy hour is on at `t`. The usual price of an `any` happy hour row only counts under the "All drinks" filter, since it isn't the price of every drink.
+  A bar whose hours say it's closed gets null (`isOpen` is false; null when there are no hours, treated as open). Usual prices come from `usualPrices(bar, t)`: one per drink (category + name), from the happy hour rows, leaving out drinks whose happy hour is on at `t`. The usual price of an `any` happy hour row only counts under the "All drinks" filter, since it isn't the price of every drink.
 
   `effPrice` turns "$2 off" or "50% off" into a real price from the usual price. With a price limit, deals with no computable price (BOGO) are left out.
 - **Times are DC time** (`CONFIG.timeZone` = America/New_York in `app/js/config.js`), whatever the phone's zone.

@@ -100,7 +100,7 @@ function initMap() {
     .addTo(map);
   map.on('click', () => { if (S.sel) { S.sel = null; render(); } });
 }
-// Pin styles: coral = happy hour on now, cream = usual price, outlined = happy hour later today,
+// Pin styles: coral = happy hour on, cream = usual price,
 // small dot = nothing to show (fainter when the bar is closed). badge = ❗ or 💤 from the crowd reports.
 function pinHTML(o, sel, closed, badge) {
   if (!o) return `<div class="pin off${closed ? ' closed' : ''}${sel ? ' sel' : ''}"></div>`;
@@ -123,7 +123,7 @@ function renderPins() {
       m.on('click', e => { L.DomEvent.stopPropagation(e); select(b.id); });
       markers.set(b.id, m);
     } else { m.setLatLng([b.lat, b.lng]); m.setIcon(icon); }
-    m.setZIndexOffset(sel ? 2000 : hl ? { now: 1000, usual: 600, later: 500 }[hl.state] : 0);
+    m.setZIndexOffset(sel ? 2000 : hl ? { now: 1000, usual: 600 }[hl.state] : 0);
   }
   for (const [id, m] of markers) if (!seen.has(id)) { m.remove(); markers.delete(id); }
   if (S.firstFit && S.bars.length && !S.me) {
@@ -171,12 +171,10 @@ function renderList() {
   const sortFn = (a, c) => S.sort === 'dist' && S.me ? a.d - c.d : (a.o.price ?? 1000) - (c.o.price ?? 1000) || (a.d ?? 0) - (c.d ?? 0);
   const now = rows.filter(r => r.o.state === 'now').sort(sortFn);
   const usual = rows.filter(r => r.o.state === 'usual').sort(sortFn);
-  const later = rows.filter(r => r.o.state === 'later').sort((a, c) => a.o.item.start - c.o.item.start || sortFn(a, c));
   const card = ({ b, o }) => {
     const bd = badgeFor(b, t);
     const it = o.item, next = o.state === 'usual' && nextHH(b, t, S.cats), w = o.state === 'usual' && openWindow(b, t);
     const sub = o.state === 'now' ? `<em>Happy hour until ${esc(it.endLabel)}</em>`
-      : o.state === 'later' ? `<em class="c">Happy hour from ${esc(it.startLabel)}</em>`
       : `<em class="m">Usual price${next ? ` · happy hour from ${esc(next.startLabel)}` : w && w.start !== w.end ? ` · open until ${esc(timeLabel(w.end))}` : ''}</em>`;
     return `<li><button class="card" data-bar="${esc(b.id)}">
     <span class="em">${CATS[it.cat].emoji}</span>
@@ -184,16 +182,17 @@ function renderList() {
     <span class="pr">${o.type === 'hh' ? hhPrice(it) : esc(money(it.price))}</span></button></li>`;
   };
   const head = now.length ? `${now.length} happy hour${now.length === 1 ? '' : 's'} on now` : `No happy hours on ${S.when ? 'then' : 'right now'}`;
-  const legend = `<span class="dot"></span>happy hour ${S.hhOnly ? '' : '<span class="dot c"></span>usual '}<span class="dot l"></span>later`;
+  const legend = `<span class="dot"></span>happy hour${S.hhOnly ? '' : ' <span class="dot c"></span>usual'}`;
   const empty = S.max != null
     ? `<p>Nothing for ${esc(money(S.max))} or less ${S.when ? 'then' : 'right now'}${forDrinks()}.</p><button class="btn" data-anyprice>Show any price</button>`
-    : `<p>Nothing ${S.hhOnly ? 'else starts' : 'listed'} today${forDrinks()}. Pick another day or time to plan ahead.</p><button class="btn" data-openwhen>Plan ahead</button>`;
+    : S.hhOnly
+    ? `<p>Turn off Happy hours only to see usual prices${forDrinks()}, or pick another day or time to plan ahead.</p><div class="btns"><button class="btn" data-hhoff>Show usual prices</button><button class="btn alt" data-openwhen>Plan ahead</button></div>`
+    : `<p>Nothing listed ${S.when ? 'then' : 'right now'}${forDrinks()}. Pick another day or time to plan ahead.</p><button class="btn" data-openwhen>Plan ahead</button>`;
   return installTip() + `<div class="sh"><h2>${esc(head)}</h2>
     <p>${esc(S.when ? whenLabel(t) : DAY_NAMES[t.day] + ' ' + timeLabel(t.min))} · ${legend}${PREVIEW ? ' · <b>team preview</b>' : ''}</p>
     <div class="sortrow"><div class="seg" role="group" aria-label="Sort"><button data-sort="price" aria-pressed="${S.sort === 'price'}">Cheapest</button><button data-sort="dist" aria-pressed="${S.sort === 'dist'}">Closest</button></div></div></div>
     ${now.length ? `<ul class="list">${now.map(card).join('')}</ul>` : ''}
     ${usual.length ? `<div class="grp">Usual prices</div><ul class="list">${usual.map(card).join('')}</ul>` : ''}
-    ${later.length ? `<div class="grp">Happy hour later today</div><ul class="list">${later.map(card).join('')}</ul>` : ''}
     ${!rows.length ? `<div class="empty">${empty}</div>` : ''}
     <p class="note">${S.bars.length} bars in the beta. Prices can change; check with the bar.${vibeOn() && S.points ? ` You have ${S.points} points for sharing the vibe.` : ''}</p>`;
 }
@@ -294,7 +293,8 @@ $('#filters').addEventListener('click', e => {
   if (S.cats.length === FILTER_CATS.length) S.cats = [];
   store.set('bh-cats', S.cats); render();
 });
-$('#hhOnly').addEventListener('click', () => { S.hhOnly = !S.hhOnly; store.set('bh-hhonly', S.hhOnly); render(); });
+const setHHOnly = on => { S.hhOnly = on; store.set('bh-hhonly', on); render(); };
+$('#hhOnly').addEventListener('click', () => setHHOnly(!S.hhOnly));
 let raf = 0;
 $('#max').addEventListener('input', e => {
   const v = +e.target.value;
@@ -310,6 +310,7 @@ $('#sheetBody').addEventListener('click', e => {
   else if ('hideinstall' in c.dataset) { store.set('bh-install-done', true); render(); }
   else if ('openwhen' in c.dataset) openWhen();
   else if ('anyprice' in c.dataset) setMax(null);
+  else if ('hhoff' in c.dataset) setHHOnly(false);
   else if (c.dataset.vibe) openVibe(c.dataset.vibe);
   else if (c.id === 'retry') refresh();
 });
