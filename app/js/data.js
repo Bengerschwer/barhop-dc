@@ -261,9 +261,11 @@ export function buildModel(barsCSV, hhCSV) {
       if (h.start === h.end) throw new Error('start and end are the same time');
       h.startLabel = timeLabel(h.start); h.endLabel = timeLabel(h.end, r.end);
       // The usual price is required: it's what the bar's pin shows outside happy hour. A row without one is
-      // an error (CI fails), but the app still shows the happy hour rather than dropping it.
+      // an error (CI fails), but the app still shows the happy hour rather than dropping it. On a hidden bar
+      // it's only a reminder (draft: true), so drafts from the price reader can wait for a teammate.
       const what = `${bar.name}: ${h.drink || CATS[h.cat].label}`;
-      if (!h.reg) err(F, L, `${what} needs a usual price (regular_price), like $8`);
+      if (!h.reg && bar.status === 'hidden') problems.push({ level: 'warning', file: F, line: L, draft: true, msg: `${what} needs a usual price (regular_price) before the bar goes live` });
+      else if (!h.reg) err(F, L, `${what} needs a usual price (regular_price), like $8`);
       else if (h.reg.kind !== 'fixed') { err(F, L, `${what} usual price "${r.regular_price}" should be a plain price like $8`); h.reg = null; }
       bar.hh.push(h);
     } catch (e) { err(F, L, `${bar.name}: ${e.message}`); }

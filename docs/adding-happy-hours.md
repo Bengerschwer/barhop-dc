@@ -69,7 +69,7 @@ You'll see the list of bars. Tap **+ Add bar**.
 <img src="images/02-bar-list.png" width="320" alt="The bar list with an Add bar button">
 
 1. **Bar name:** type it exactly as on the sign.
-2. **Show to testers:** leave it on **Live** once you're confident in the details. Choose **Hidden** if you still need to check something. Hidden bars only appear in the team preview.
+2. **Show to testers:** leave it on **Live** once you're confident in the details. Choose **Hidden** if you still need to check something. Hidden bars only appear in the team preview. Bars added by the bar finder and price reader start out Hidden; see [finding-bars.md](finding-bars.md) for how to check them.
 3. **Location:** use whichever of these is easiest. Then zoom in on the map and check the pin is on the bar's front door. Drag the pin, or tap the map, to move it.
 
    - **Standing at the bar?** Tap **Use my current location**. Allow location when asked. The message tells you how accurate it is (usually 5–20 m in the city), so check the pin and drag it to the door if needed.

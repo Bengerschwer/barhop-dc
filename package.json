@@ -8,5 +8,10 @@
     "check": "node scripts/validate.mjs",
     "build": "node scripts/build.mjs"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
+  }
 }

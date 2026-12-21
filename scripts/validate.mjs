@@ -7,10 +7,14 @@ const read = f => { const u = new URL('../' + f, import.meta.url); return exists
 const { bars, problems } = buildModel(read('data/bars.csv'), read('data/happy_hours.csv'));
 const inCI = !!process.env.GITHUB_ACTIONS;
 
-for (const p of problems) {
+// Hidden bars' missing usual prices are expected while drafts wait for a teammate: count them instead of listing each
+const drafts = problems.filter(p => p.draft);
+for (const p of problems.filter(p => !p.draft)) {
   console.log(inCI ? `::${p.level} file=${p.file},line=${p.line}::${p.msg}` : `${p.level === 'error' ? 'ERROR' : 'warning'}  ${p.file}:${p.line}  ${p.msg}`);
 }
 for (const b of bars) if (b.status === 'live' && !b.hh.length) console.log(`${inCI ? '::warning::' : 'warning  '}${b.name} is live but has no prices yet`);
+
+if (drafts.length) console.log(`${drafts.length} deal(s) on hidden bars still need a usual price before those bars go live`);
 
 const live = bars.filter(b => b.status === 'live');
 const errors = problems.filter(p => p.level === 'error').length;

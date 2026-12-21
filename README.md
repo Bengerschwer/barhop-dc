@@ -75,6 +75,10 @@ Unpublished edits are saved on your device, so closing the tab doesn't lose them
 
 Use **Hidden** for a bar you're still checking. It shows at `/?preview` for the team but not for testers.
 
+### Finding bars and drafting their happy hours automatically
+
+Two buttons in the **Actions** tab do the first draft for many bars at once: **Find bars** adds DC bars from OpenStreetMap (name, address, pin, neighborhood, website, opening hours), and **Read happy hours** has Claude read each new bar's own website and draft its deals and usual prices. Everything they add is **Hidden** until someone checks it in the editor (the list has a **Hidden** / **Needs info** filter) and switches it to Live. The price reader needs a Claude API key saved as a repository secret and costs a few cents per bar. Guide: [docs/finding-bars.md](docs/finding-bars.md).
+
 ### By editing the CSV files
 
 You can also edit `data/bars.csv` and `data/happy_hours.csv` directly on GitHub (pencil icon), or in Google Sheets or Excel and upload them back. Download them as CSV and keep the header row.
@@ -152,7 +156,7 @@ It opens full-screen like a regular app and shows a tip about adding it to the H
 
 ## Running it on your computer
 
-You need Node.js 18 or newer. No packages to install.
+You need Node.js 18 or newer. The app needs no packages; only the price reader (`scripts/bots/read-prices.mjs`) needs `npm install`, for the Anthropic SDK.
 
 ```bash
 npm run dev
@@ -176,9 +180,12 @@ app/                   the website (copied to GitHub Pages as-is)
   sw.js, manifest.webmanifest, icons/   Home Screen app and offline support
   vendor/leaflet/      map library (Leaflet 1.9.4, BSD-2-Clause)
 data/                  bars and drink prices (edit these)
+bot-log/               what the bar finder and price reader have done (so they don't repeat themselves)
 supabase/setup.sql     the database for vibe reports and the survey: tables, rules and functions (run in Supabase)
 scripts/               validate.mjs (data check), build.mjs, serve.mjs (local preview)
-.github/workflows/     publish.yml (check + deploy on push), check.yml (check pull requests)
+scripts/bots/          the bar finder (OpenStreetMap) and price reader (bar websites + Claude)
+.github/workflows/     publish.yml (check + deploy on push), check.yml (check pull requests),
+                       find-bars.yml and read-prices.yml (run by hand from the Actions tab)
 ```
 
 ## Limits to know about
@@ -186,5 +193,6 @@ scripts/               validate.mjs (data check), build.mjs, serve.mjs (local pr
 - **Map tiles** come from OpenStreetMap's own tile servers, which need no key and are fine for a beta with friends. Their [usage policy](https://operations.osmfoundation.org/policies/tiles/) asks heavier apps to use their own provider, so a public launch needs a tile provider account (for example CARTO, MapTiler, Stadia or Mapbox, which all require an API key); change the URL in `app/js/app.js` and `app/js/editor.js`.
 - **Address search** in the editor uses OpenStreetMap's free Nominatim service, which allows light use (one search per click is fine). It doesn't know every bar by name; the street address or a tap on the map always works.
 - **Everything in the repository is public**, including `data/`. Keep notes factual.
+- **Bars found automatically** come from OpenStreetMap (© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright)), and their draft prices from each bar's own website as read by Claude. Websites go stale and menus get misread, so a person checks every bar before it goes live. See [docs/finding-bars.md](docs/finding-bars.md).
 - **Vibe reports** are tied to a phone, not a person, and the "at the bar" check runs in the app. That's fine for friends, but a public launch with real rewards needs accounts. See [docs/vibe-reports.md](docs/vibe-reports.md#limits-of-this-beta-version).
 - **Bar-side pricing** (bars changing their own prices live, flash deals) isn't part of this beta. The data is entered by the team. The next step for that would be bar accounts and a real database.

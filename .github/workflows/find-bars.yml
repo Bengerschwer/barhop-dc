@@ -1,0 +1,59 @@
+# Bar finder: adds DC bars from OpenStreetMap to data/bars.csv as hidden rows (name, address,
+# location, neighborhood, website, opening hours). Run it from the Actions tab: Find bars › Run
+# workflow. Nothing reaches testers until a teammate checks a bar and switches it to Live.
+# Guide: docs/finding-bars.md
+name: Find bars
+
+on:
+  workflow_dispatch:
+    inputs:
+      area:
+        description: 'Neighborhood (like Dupont Circle) or lat,lng. Blank: the bars closest to yours'
+        required: false
+        default: ''
+      radius_km:
+        description: 'How far from it, in km'
+        required: false
+        default: '1.5'
+      how_many:
+        description: 'Most new bars to add (up to 200)'
+        required: false
+        default: '25'
+      restaurants:
+        description: 'Also add restaurants that list a website'
+        type: boolean
+        default: false
+      dry_run:
+        description: "Dry run: only show what it would add"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # commit the new rows
+  actions: write    # start "Publish app" afterwards
+
+concurrency:
+  group: data-bots
+  cancel-in-progress: false
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Look up bars on OpenStreetMap
+        env:
+          AREA: ${{ inputs.area }}
+          RADIUS_KM: ${{ inputs.radius_km }}
+          HOW_MANY: ${{ inputs.how_many }}
+          RESTAURANTS: ${{ inputs.restaurants }}
+        run: node scripts/bots/find-bars.mjs --plan "$RUNNER_TEMP/plan.json"
+      - name: Save the new bars
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/bots/commit.sh "$RUNNER_TEMP/plan.json"

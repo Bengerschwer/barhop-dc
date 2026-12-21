@@ -29,7 +29,7 @@ const S = {
   model: null,   // { bars: [{k, row, hours, hh:[row]}], headers, orphans }
   base: new Map(), // k -> bar as last loaded from GitHub
   dirty: {},     // k -> 'edit' | 'new' | 'delete'
-  sel: null, q: '', busy: false,
+  sel: null, q: '', show: '', busy: false, // show: list filter ('', 'live', 'hidden', 'todo')
 };
 
 /* ---------- GitHub API ---------- */
@@ -123,6 +123,10 @@ async function load() {
 }
 
 /* ---------- validation ---------- */
+// A hidden bar can be saved without usual prices (the price reader drafts deals the site lists no usual
+// price for), but still shows "Needs info": switching it to Live needs them all.
+const USUAL_MISSING = 'Enter the usual price, like $8';
+const isHidden = x => (x.row.status || '').toLowerCase() === 'hidden';
 function hhProblems(h) {
   const p = [];
   const tr = (f, m) => { try { f(); } catch (e) { p.push(m || e.message); } };
@@ -131,7 +135,7 @@ function hhProblems(h) {
   tr(() => parseTime(h.end, { end: true }), h.end ? undefined : 'Pick an end time');
   tr(() => normCategory(h.category));
   tr(() => parsePrice(h.price), h.price ? undefined : 'Enter the happy hour price, like $5, $2 off or 50% off');
-  if (!h.regular_price) p.push('Enter the usual price, like $8');
+  if (!h.regular_price) p.push(USUAL_MISSING);
   else tr(() => { if (parsePrice(h.regular_price).kind !== 'fixed') throw 0; }, 'Usual price should be a plain price like $8');
   if (h.start && h.end && !/^clos/i.test(h.end)) tr(() => { if (parseTime(h.start) === parseTime(h.end, { end: true })) throw 0; }, 'Start and end are the same time');
   return p;
@@ -161,6 +165,7 @@ function barProblems(x) {
   return p;
 }
 const hasProblems = x => barProblems(x).length || hoursProblems(x).length || x.hh.some(h => hhProblems(h).length);
+const blocksPublish = x => barProblems(x).length || hoursProblems(x).length || x.hh.some(h => hhProblems(h).some(m => !(isHidden(x) && m === USUAL_MISSING)));
 
 /* ---------- helpers ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -237,9 +242,10 @@ function renderApp() {
   $('#repoLabel').innerHTML = `<a href="https://github.com/${esc(S.repo)}" target="_blank" rel="noopener">${esc(S.repo)}</a>`;
   $('#root').innerHTML = `<div class="ed" id="ed"><aside class="list">
       <div class="tools"><input type="text" id="q" placeholder="Search bars" aria-label="Search bars" value="${esc(S.q)}"><button class="btn" id="addBar">+ Add bar</button></div>
-      <div class="count" id="count"></div><ul id="bars"></ul></aside>
+      <div class="count"><span id="count"></span><select id="show" aria-label="Which bars to list">${[['', 'All bars'], ['live', 'Live'], ['hidden', 'Hidden'], ['todo', 'Needs info']].map(([v, l]) => `<option value="${v}"${S.show === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div><ul id="bars"></ul></aside>
     <section class="form" id="form"></section></div>`;
   $('#q').addEventListener('input', e => { S.q = e.target.value; renderList(); });
+  $('#show').addEventListener('change', e => { S.show = e.target.value; renderList(); });
   $('#addBar').addEventListener('click', addBar);
   $('#bars').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) selectBar(b.dataset.k); });
   if (S.sel) $('#ed').classList.add('has-sel');
@@ -247,7 +253,8 @@ function renderApp() {
 }
 function renderList() {
   const q = S.q.trim().toLowerCase();
-  const bars = S.model.bars.filter(x => !q || (x.row.name + ' ' + (x.row.neighborhood || '') + ' ' + (x.row.address || '')).toLowerCase().includes(q))
+  const show = { live: x => !isHidden(x), hidden: isHidden, todo: hasProblems }[S.show] || (() => true);
+  const bars = S.model.bars.filter(x => show(x) && (!q || (x.row.name + ' ' + (x.row.neighborhood || '') + ' ' + (x.row.address || '')).toLowerCase().includes(q)))
     .sort((a, b) => (a.row.name || '').localeCompare(b.row.name || ''));
   const live = S.model.bars.filter(x => (x.row.status || 'live') !== 'hidden').length;
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -480,7 +487,7 @@ function renderPub() {
   $('#pub').hidden = !n;
   $('#pubErr').hidden = true;
   if (!n) return;
-  const bad = S.model.bars.filter(x => S.dirty[x.k] && S.dirty[x.k] !== 'delete' && hasProblems(x));
+  const bad = S.model.bars.filter(x => S.dirty[x.k] && S.dirty[x.k] !== 'delete' && blocksPublish(x));
   $('#pubMsg').textContent = `${n} bar${n === 1 ? '' : 's'} changed${bad.length ? ` · ${bad.length} still need${bad.length === 1 ? 's' : ''} info` : ''}`;
   $('#publish').disabled = S.busy || bad.length > 0;
 }
