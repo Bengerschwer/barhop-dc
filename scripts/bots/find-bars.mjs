@@ -9,7 +9,7 @@
 // Map data © OpenStreetMap contributors, available under the Open Database License (ODbL).
 import { writeFileSync } from 'node:fs';
 import { BAR_COLUMNS } from '../../app/js/data.js';
-import { readData, readTable, FILES, LOG_COLUMNS, USER_AGENT, metersBetween, sameBar, uniqueId, summary, table, args, todayDC } from './lib.mjs';
+import { readData, readTable, FILES, LOG_COLUMNS, USER_AGENT, metersBetween, sameBar, uniqueId, summary, table, args, todayDC, sleep } from './lib.mjs';
 import { tryOsmHours } from './osm-hours.mjs';
 
 const A = args();
@@ -32,21 +32,48 @@ out center;
 node["place"~"^(neighbourhood|suburb|quarter)$"]["name"](area.dc);
 out;`;
 
+// Overpass is a free, shared service: an overloaded server answers 502/504, or 200/429 with an error page
+// (HTML or XML) instead of JSON. Try every server, then wait and go round again, twice.
+const WAITS = (process.env.OVERPASS_RETRY_SECONDS || '30,90').split(',').map(Number).filter(n => n >= 0);
+
+// The reason on an Overpass error page, like "runtime error: Query timed out ..." or "rate_limited"
+function errorPageReason(text) {
+  const m = text.match(/<strong[^>]*>\s*Error\s*<\/strong>\s*:?\s*([\s\S]*?)<\/p>/i) || text.match(/<remark>\s*([\s\S]*?)<\/remark>/i) || text.match(/<title>\s*([\s\S]*?)<\/title>/i);
+  if (!m) return '';
+  return m[1].replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+async function askServer(url) {
+  const host = new URL(url).host;
+  let r;
+  try {
+    r = await fetch(url, {
+      method: 'POST', body: new URLSearchParams({ data: query }),
+      headers: { 'user-agent': USER_AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(150000),
+    });
+  } catch (e) { throw new Error(`${host} ${e.name === 'TimeoutError' ? 'took too long' : `couldn't be reached (${e.cause?.code || e.message})`}`); }
+  const text = await r.text();
+  let j = null; try { j = JSON.parse(text); } catch { }
+  if (!r.ok || !j) {
+    const why = errorPageReason(text);
+    throw new Error(`${host} answered ${r.status}${why ? `: ${why}` : j ? '' : ' with an error page instead of data'}`);
+  }
+  // A query that times out partway sends what it has plus a remark: that list would be incomplete
+  if (/error/i.test(j.remark || '')) throw new Error(`${host}: ${String(j.remark).trim().slice(0, 200)}`);
+  if (!j.elements?.length) throw new Error(`${host} found nothing (is the DC boundary missing?)`);
+  return j.elements;
+}
+
 async function overpass() {
   let last;
-  for (const url of ENDPOINTS) {
-    try {
-      const r = await fetch(url.trim(), {
-        method: 'POST', body: new URLSearchParams({ data: query }),
-        headers: { 'user-agent': USER_AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(180000),
-      });
-      if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
-      const j = await r.json();
-      if (!j.elements?.length) throw new Error(`${new URL(url).host} found nothing (is the DC boundary missing?)`);
-      return j.elements;
-    } catch (e) { last = e; console.log(`Overpass: ${e.message}`); }
+  for (let round = 0; round <= WAITS.length; round++) {
+    if (round) { console.log(`Overpass: trying again in ${WAITS[round - 1]} s`); await sleep(WAITS[round - 1] * 1000); }
+    for (const url of ENDPOINTS) {
+      try { return await askServer(url.trim()); }
+      catch (e) { last = e; console.log(`Overpass: ${e.message}`); }
+    }
   }
-  throw new Error(`OpenStreetMap's Overpass service didn't answer: ${last?.message}. Try again in a few minutes.`);
+  throw new Error(`OpenStreetMap's Overpass service didn't answer after ${WAITS.length + 1} tries (last: ${last?.message}). It's a free, shared service that's sometimes overloaded: run Find bars again in 10 to 15 minutes.`);
 }
 
 // "Wisconsin Avenue Northwest" -> "Wisconsin Ave NW"

@@ -133,7 +133,7 @@ The run turns red, or its summary says **stopped**. Click the run to read why:
 - **Gemini asked for payment**: the key's project has billing set up. Make a new key in a project with no billing and replace the secret.
 - **This API key has no free quota (limit 0)**: the project can't use the free tier for this model, for example because Google wants the project verified. Try a key from the project AI Studio made for you.
 - **Gemini was busy for two bars in a row**: Google's servers are overloaded. Try again later.
-- **OpenStreetMap's Overpass service didn't answer**: it's a free service that's sometimes busy. Try again in a few minutes.
+- **OpenStreetMap's Overpass service didn't answer**: it's a free, shared service that's sometimes overloaded. The bar finder already tries two servers three times over about two minutes before it gives up, so wait 10 to 15 minutes and run it again. The run's log lists each server's answer, like "answered 502" or "rate_limited".
 - **Couldn't save: main kept changing**: lots of publishing at once. Run it again.
 
 Bars a stopped run didn't reach are read on the next run.
