@@ -41,15 +41,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 26
       - name: Look up bars on OpenStreetMap
         env:
           AREA: ${{ inputs.area }}
           RADIUS_KM: ${{ inputs.radius_km }}
           HOW_MANY: ${{ inputs.how_many }}
+          DRY_RUN: ${{ inputs.dry_run }}
           RESTAURANTS: ${{ inputs.restaurants }}
         run: node scripts/bots/find-bars.mjs --plan "$RUNNER_TEMP/plan.json"
       - name: Save the new bars

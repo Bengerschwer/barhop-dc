@@ -40,7 +40,7 @@ The bar finder needs no setup.
    - **How far from it, in km**: 1.5 covers a neighborhood. Ignored when the neighborhood is blank.
    - **Most new bars to add**: 25 is a good batch to check.
    - **Also add restaurants that list a website**: many happy hours are at restaurants, but there are a lot of them, so try it with a small area first.
-   - **Dry run**: tick it to only see what it would add.
+   - **Dry run**: tick it to only see what it would add. Nothing is saved, so **Read happy hours** won't have these bars to read until you run it again with Dry run unticked.
 3. Click the green **Run workflow**. After a minute, click the run to see the list of bars it added.
 
 What it fills in: name, address, pin, the nearest OpenStreetMap neighborhood (check it, it's sometimes the next one over), website, and opening hours when OpenStreetMap's are simple enough to convert exactly (it leaves them blank rather than guess). Status is **Hidden** and **Prices last checked** is empty.
@@ -126,6 +126,7 @@ The model is `gemini-3.5-flash-lite`, set at the top of `scripts/bots/read-price
 
 The run turns red, or its summary says **stopped**. Click the run to read why:
 
+- **Price reader: nothing to read**: the message says why. Usually there are no hidden bars to read yet, because **Find bars** hasn't been run with **Dry run** unticked.
 - **Reached today's free Gemini limit**: not an error. What was read is saved, and the next run continues (the limit resets at midnight Pacific time).
 - **Gemini's free per-minute limit kept being reached**: run it again later, or with fewer bars.
 - **The Gemini API key was rejected**: the secret is missing a character or the key was deleted. Create a new key and replace the secret.

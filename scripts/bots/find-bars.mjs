@@ -17,6 +17,7 @@ const AREA = (A.area || process.env.AREA || '').trim();
 const RADIUS_M = Math.max(200, Math.min(10000, (parseFloat(A['radius-km'] || process.env.RADIUS_KM) || 1.5) * 1000));
 const HOW_MANY = Math.max(1, Math.min(200, parseInt(A['how-many'] || process.env.HOW_MANY, 10) || 25));
 const RESTAURANTS = /^(1|true|yes)$/i.test(A.restaurants || process.env.RESTAURANTS || '');
+const DRY = /^true$/i.test(process.env.DRY_RUN || '');                       // the workflow's "Dry run" box: only changes the summary's wording
 const PLAN = A.plan || 'plan.json';
 const ENDPOINTS = (process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter').split(',');
 const WHITE_HOUSE = { lat: 38.8977, lng: -77.0365 };
@@ -112,8 +113,8 @@ async function main() {
   writeFileSync(PLAN, JSON.stringify({ kind: 'bars', made: todayDC(), where, bars: picked }, null, 1));
 
   const total = near.filter(c => c.d <= radius).length;
-  summary(`### Bar finder: ${picked.length} new bar${picked.length === 1 ? '' : 's'} ${where}
-OpenStreetMap lists ${total} ${RESTAURANTS ? 'places (bars, plus restaurants with a website)' : 'bars'} here. ${skipped.known} are already in your list${skipped.before ? `, ${skipped.before} were found by an earlier run (deleted or renamed since; they won't come back)` : ''}${picked.length >= HOW_MANY && total - skipped.known - skipped.before > picked.length ? `, and more are left for the next run` : ''}.
+  summary(`### Bar finder${DRY ? ' (dry run)' : ''}: ${picked.length} new bar${picked.length === 1 ? '' : 's'} ${where}
+${DRY ? `\n> **Dry run: nothing was saved.** Run it again with **Dry run** unticked to add ${picked.length === 1 ? 'this bar' : 'these bars'}.\n` : ''}OpenStreetMap lists ${total} ${RESTAURANTS ? 'places (bars, plus restaurants with a website)' : 'bars'} here. ${skipped.known} are already in your list${skipped.before ? `, ${skipped.before} were found by an earlier run (deleted or renamed since; they won't come back)` : ''}${picked.length >= HOW_MANY && total - skipped.known - skipped.before > picked.length ? `, and more are left for the next run` : ''}.
 New bars are **hidden**: testers don't see them until a teammate checks them and switches them to Live in the editor.
 
 ${picked.length ? table(['Bar', 'Address', 'Neighborhood', 'Website', 'Opening hours'], picked.map(p => [p.row.name + (p.kind === 'restaurant' ? ' (restaurant)' : ''), p.row.address, p.row.neighborhood, p.row.website ? new URL(p.row.website).host : '', p.row.hours || (p.osmHours ? `not converted: ${p.osmHours}` : '')])) : ''}

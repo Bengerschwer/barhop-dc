@@ -28,6 +28,7 @@ const THINKING = (process.env.PRICE_READER_THINKING || '').toLowerCase();      /
 const GAP_MS = 1000 * +(process.env.PRICE_READER_GAP_SECONDS ?? 6);           // between Gemini requests
 const MINUTES = +(process.env.PRICE_READER_MINUTES ?? 100);                   // then stop and save (the job allows 120)
 const STARTED = Date.now();
+const DRY = /^true$/i.test(process.env.DRY_RUN || '');                       // the workflow's "Dry run" box: only changes the summary's wording
 const RETRY = new Set(['unreachable', 'ai-busy', 'claude-error']); // results worth another try on the next run (claude-error: from the earlier reader)
 
 /* ---------- what Gemini returns ---------- */
@@ -273,7 +274,12 @@ async function main() {
   let busyInARow = 0, stopped = '', cleanStop = false;
 
   if (!list.length) {
-    summary(`### Price reader: nothing to read\nEvery hidden bar with a website already has drinks or was read before. Run the bar finder for more bars, or type bar ids in "Only these bars" to read specific ones again.`);
+    const hidden = bars.records.filter(isHidden), withSite = hidden.filter(b => b.website);
+    summary(`### Price reader: nothing to read\n${!hidden.length
+      ? 'There are no hidden bars yet. Run **Find bars** first, with **Dry run** unticked (a dry run only shows what it would add), then run this again.'
+      : !withSite.length
+        ? `None of the ${hidden.length} hidden bar${hidden.length === 1 ? '' : 's'} has a website. Add a bar's own website in the editor, then type its id in "Only these bars".`
+        : `Every hidden bar with a website already has drinks or was read before. Run **Find bars** for more bars (with **Dry run** unticked), or type bar ids in "Only these bars" to read specific ones again.`}`);
     writeFileSync(PLAN, JSON.stringify(plan));
     return;
   }
@@ -321,8 +327,8 @@ async function main() {
   const drafted = plan.bars.filter(b => b.write).reduce((n, b) => n + b.rows.length, 0);
   const draftedBars = plan.bars.filter(b => b.write && b.rows.length).length;
   const left = list.length - reports.length;
-  summary(`### Price reader: ${drafted} drink price${drafted === 1 ? '' : 's'} drafted for ${draftedBars} bar${draftedBars === 1 ? '' : 's'}
-${KEY ? `Read ${reports.length} website${reports.length === 1 ? '' : 's'}: ${count('found')} with drink prices, ${count('none')} without, ${reports.length - count('found') - count('none')} couldn't be used. Gemini requests: ${calls} (${MODEL}).` : `**No GEMINI_API_KEY secret yet**, so this run only found each site's drink pages. Add the key (see docs/finding-bars.md) and run it again to draft the drinks.`}
+  summary(`### Price reader${DRY ? ' (dry run)' : ''}: ${drafted} drink price${drafted === 1 ? '' : 's'} drafted for ${draftedBars} bar${draftedBars === 1 ? '' : 's'}
+${DRY ? `\n> **Dry run: nothing was saved**, and these bars will be read again on the next run. Run it again with **Dry run** unticked to save the drafts.\n` : ''}${KEY ? `Read ${reports.length} website${reports.length === 1 ? '' : 's'}: ${count('found')} with drink prices, ${count('none')} without, ${reports.length - count('found') - count('none')} couldn't be used. Gemini requests: ${calls} (${MODEL}).` : `**No GEMINI_API_KEY secret yet**, so this run only found each site's drink pages. Add the key (see docs/finding-bars.md) and run it again to draft the drinks.`}
 ${stopped ? `\n> **Stopped early:** ${stopped}${left ? ` ${left} bar${left === 1 ? '' : 's'} left for next time.` : ''}\n` : ''}
 Drafts go to hidden bars only. Before switching a bar to Live, open its website, compare every row, and fill in usual prices marked "not on site".
 
