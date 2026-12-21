@@ -1,13 +1,20 @@
--- Barhop vibe reports: testers tell each other how crowded a bar is, the cover, the line and the music,
--- and earn points for it. Setup steps: docs/vibe-reports.md.
+-- Barhop's database: everything testers send from the app. Prices and bars live in the repository's CSV
+-- files instead. Two things are stored here:
+--   - vibe reports: testers tell each other how crowded a bar is, the cover, the line and the music
+--     (docs/vibe-reports.md)
+--   - the new-user survey: favorite drinks, price range and what matters most (docs/survey.md)
+-- Both earn points.
 --
--- Run this whole file once in your Supabase project (SQL Editor, paste, Run). Running it again is safe, and
--- it's how changes reach the database: after this file changes, paste it and run it again. It keeps every report.
--- (The editor may warn that it drops functions; that's expected, they're recreated right after.)
+-- Run this whole file in your Supabase project (SQL Editor, paste, Run). Running it again is safe, and
+-- it's how changes reach the database: after this file changes, paste it and run it again. It keeps every
+-- report, survey answer and point. (The editor may warn that it drops functions; that's expected, they're
+-- recreated right after.) This file used to be called vibe.sql.
 --
 -- The app talks to the database with the project's publishable key, which anyone can read from the app.
--- So everything the public may do is defined here: the app can't read or change the reports table
--- directly. It can only call the three functions at the bottom.
+-- So everything the public may do is defined here: the app can't read or change the tables directly.
+-- It can only call the functions below.
+
+/* ---------- vibe reports ---------- */
 
 create table if not exists public.vibe_reports (
   id bigint generated always as identity primary key,
@@ -46,6 +53,30 @@ alter table public.vibe_reports alter column points set not null;
 alter table public.vibe_reports enable row level security;
 revoke all on table public.vibe_reports from anon, authenticated;
 
+/* ---------- the new-user survey ---------- */
+-- One row per phone. Answering again (not offered in the app yet) updates the answers and earns nothing more.
+create table if not exists public.surveys (
+  device text primary key check (device ~ '^[0-9a-f]{32}$'),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  -- drink types, favorite first: beer, cocktail, wine, seltzer, spirit (shots and spirits), na (non-alcoholic)
+  drinks text[] not null check (cardinality(drinks) between 1 and 6
+    and drinks <@ array['beer', 'cocktail', 'wine', 'seltzer', 'spirit', 'na']),
+  -- their favorite drink in their own words, brands and all (optional)
+  favorite_drink text check (char_length(favorite_drink) between 1 and 100 and favorite_drink !~* '(https?:|www\.)'),
+  -- what they usually want to pay for a drink
+  price_range text not null check (price_range in ('under6', '6-9', '9-12', '12-15', '15plus')),
+  -- what matters most when picking a bar, most important first
+  priorities text[] not null check (cardinality(priorities) between 1 and 3
+    and priorities <@ array['price', 'selection', 'vibe']),
+  -- what finishing the survey earned
+  points smallint not null check (points between 0 and 100)
+);
+alter table public.surveys enable row level security;
+revoke all on table public.surveys from anon, authenticated;
+
+/* ---------- functions the app calls ---------- */
+
 -- Send a report. Each phone can report a bar once every 20 minutes, and send at most 6 reports an hour.
 -- Points: 5 for the crowd, plus 5 each for the cover, the line and the music (a genre or a song), so up to 20.
 -- Keep the points in step with POINTS in app/js/vibe.js, which shows them in the form.
@@ -81,7 +112,7 @@ begin
           case when p_cover = false then 0 when p_cover and p_cover_cents = 0 then null else p_cover_cents end,
           p_line_min, v_genre, v_song, v_points);
   return json_build_object('ok', true, 'earned', v_points,
-    'points', (select sum(r.points) from public.vibe_reports r where r.device = p_device));
+    'points', public.vibe_points(p_device));
 end $$;
 
 -- The vibe at each bar right now, from recent reports only:
@@ -120,18 +151,49 @@ language sql stable security definer set search_path = '' as $$
   from v
 $$;
 
--- A phone's points: the total its reports earned.
+-- A phone's points: what its vibe reports earned, plus the survey's.
 create or replace function public.vibe_points(p_device text)
 returns int language sql stable security definer set search_path = '' as $$
-  select coalesce(sum(r.points), 0)::int from public.vibe_reports r where r.device = p_device
+  select (coalesce((select sum(r.points) from public.vibe_reports r where r.device = p_device), 0)
+        + coalesce((select s.points from public.surveys s where s.device = p_device), 0))::int
+$$;
+
+-- Send the survey. Points: 20, once per phone; keep in step with SURVEY_POINTS in app/js/survey.js.
+-- Returns {"ok": true, "earned": 20 (0 if this phone already answered), "points": <total>}.
+create or replace function public.submit_survey(
+  p_device text, p_drinks text[], p_price_range text, p_priorities text[], p_favorite_drink text default null)
+returns json language plpgsql security definer set search_path = '' as $$
+declare
+  v_new boolean := not exists (select 1 from public.surveys s where s.device = p_device);
+begin
+  if (select count(distinct x) from unnest(p_drinks) x) <> cardinality(p_drinks)
+     or (select count(distinct x) from unnest(p_priorities) x) <> cardinality(p_priorities) then
+    raise exception 'Each drink type and priority can be ranked only once' using errcode = '23514';
+  end if;
+  insert into public.surveys (device, drinks, favorite_drink, price_range, priorities, points)
+  values (p_device, p_drinks, nullif(btrim(p_favorite_drink), ''), p_price_range, p_priorities, 20)
+  on conflict (device) do update set drinks = excluded.drinks, favorite_drink = excluded.favorite_drink,
+    price_range = excluded.price_range, priorities = excluded.priorities, updated_at = now();
+  return json_build_object('ok', true, 'earned', case when v_new then 20 else 0 end,
+    'points', public.vibe_points(p_device));
+end $$;
+
+-- Has this phone answered the survey? The app asks before showing it.
+create or replace function public.survey_done(p_device text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.surveys s where s.device = p_device)
 $$;
 
 revoke all on function public.submit_vibe(text, text, int, int, int, text, text, boolean) from public;
 revoke all on function public.vibe_now() from public;
 revoke all on function public.vibe_points(text) from public;
+revoke all on function public.submit_survey(text, text[], text, text[], text) from public;
+revoke all on function public.survey_done(text) from public;
 grant execute on function public.submit_vibe(text, text, int, int, int, text, text, boolean) to anon, authenticated;
 grant execute on function public.vibe_now() to anon, authenticated;
 grant execute on function public.vibe_points(text) to anon, authenticated;
+grant execute on function public.submit_survey(text, text[], text, text[], text) to anon, authenticated;
+grant execute on function public.survey_done(text) to anon, authenticated;
 
 -- Tell the API about the changes right away.
 notify pgrst, 'reload schema';

@@ -3,7 +3,9 @@ import {
   CATS, FILTER_CATS, DAYS, DAY_NAMES, buildModel, pick, nextHH, effPrice, isOn, laterToday, byPrice, daysLabel, timeLabel, money,
   usualPrices, isOpen, openWindow, nextOpen, hoursByDay,
 } from './data.js';
-import { vibeOn, fetchVibes, sendVibe, myPoints, crowdBadge, crowdLabel, lineLabel, GENRES, LINES, POINTS, MAX_POINTS, pointsFor } from './vibe.js';
+import { myPoints } from './db.js';
+import { surveyDone, sendSurvey, SURVEY_POINTS, PRICE_RANGES, PRIORITIES } from './survey.js';
+import { vibeOn, fetchVibes, sendVibe, crowdBadge, crowdLabel, lineLabel, GENRES, LINES, POINTS, MAX_POINTS, pointsFor } from './vibe.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,6 +21,7 @@ const S = {
   bars: [], cats: store.get('bh-cats', null), hhOnly: store.get('bh-hhonly', false) === true, max: store.get('bh-max', null),
   sort: 'price', sel: null, when: null, me: null, version: null, loaded: false, firstFit: true,
   vibes: new Map(), points: store.get('bh-points', 0), // live vibe reports by bar id, and this phone's points
+  surveyDue: false, // this phone hasn't answered the survey and the database is ready for it
 };
 // Drink filter: the chosen drink types, [] = all drinks. Before multi-select it was one type in 'bh-filter'.
 if (S.cats == null) S.cats = [store.get('bh-filter', 'all')];
@@ -194,7 +197,8 @@ function renderList() {
     ${now.length ? `<ul class="list">${now.map(card).join('')}</ul>` : ''}
     ${usual.length ? `<div class="grp">Usual prices</div><ul class="list">${usual.map(card).join('')}</ul>` : ''}
     ${!rows.length ? `<div class="empty">${empty}</div>` : ''}
-    <p class="note">${S.bars.length} bars in the beta. Prices can change; check with the bar.${vibeOn() && S.points ? ` You have ${S.points} points for sharing the vibe.` : ''}</p>`;
+    ${S.surveyDue ? `<button class="btn alt svcta" data-survey>Take the 30-second survey · +${SURVEY_POINTS} points</button>` : ''}
+    <p class="note">${S.bars.length} bars in the beta. Prices can change; check with the bar.${vibeOn() && S.points ? ` You have ${S.points} points.` : ''}</p>`;
 }
 
 // "just now", "12 min ago", "2 h ago"
@@ -312,6 +316,7 @@ $('#sheetBody').addEventListener('click', e => {
   else if ('anyprice' in c.dataset) setMax(null);
   else if ('hhoff' in c.dataset) setHHOnly(false);
   else if (c.dataset.vibe) openVibe(c.dataset.vibe);
+  else if ('survey' in c.dataset) openSurvey();
   else if (c.id === 'retry') refresh();
 });
 const sheet = $('#sheet');
@@ -368,7 +373,7 @@ $('#whenNow').addEventListener('click', () => { S.when = null; closeWhen(); rend
 $('#whenDlg').addEventListener('click', e => { if (e.target.id === 'whenDlg') closeWhen(); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (!$('#vibeDlg').hidden) closeVibe(); else if (!$('#whenDlg').hidden) closeWhen();
+  if (!$('#surveyDlg').hidden) surveyLater(); else if (!$('#vibeDlg').hidden) closeVibe(); else if (!$('#whenDlg').hidden) closeWhen();
 });
 
 /* ---------- vibe reports ---------- */
@@ -464,6 +469,84 @@ async function submitVibe() {
   }
 }
 
+/* ---------- the new-user survey ---------- */
+// Phones that haven't answered see it once the app has loaded. "Not now" puts it off until the next day
+// (DC time), and a button at the bottom of the list stays until they answer. It stays hidden while the
+// database can't be reached or doesn't have the survey yet (setup.sql not run again since it was added).
+// iPhone Safari keeps separate storage from the Home Screen app, so while the "Add to Home Screen" tip is
+// showing, the survey waits for the installed app instead of popping up twice.
+const todayDC = () => new Date().toLocaleDateString('en-CA', { timeZone: CONFIG.timeZone });
+let sv = null, svFrom = null;
+async function checkSurvey() {
+  if (!vibeOn() || store.get('bh-survey', null) === 'done') return;
+  let done;
+  try { done = await surveyDone(); } catch { return; }
+  if (done) return store.set('bh-survey', 'done');
+  S.surveyDue = true; render();
+  const installing = isIOS && !standalone && !store.get('bh-install-done', false);
+  if (!installing && store.get('bh-survey-later', '') !== todayDC() && $('#vibeDlg').hidden && $('#whenDlg').hidden) openSurvey();
+}
+function openSurvey() {
+  svFrom = document.activeElement;
+  sv = { drinks: [], price: null, priorities: [] };
+  const chip = (k, label, plain) => `<button data-key="${k}" data-label="${esc(plain)}" aria-pressed="false"><b class="rk" aria-hidden="true" hidden></b>${esc(label)}</button>`;
+  $('#svDrinks').innerHTML = FILTER_CATS.map(k => chip(k, CATS[k].emoji + ' ' + CATS[k].label, CATS[k].label)).join('');
+  $('#svPrio').innerHTML = PRIORITIES.map(([k, em, l]) => chip(k, em + ' ' + l, l)).join('');
+  $('#svPrice').innerHTML = PRICE_RANGES.map(([k, l]) => `<button data-key="${k}" aria-pressed="false">${esc(l)}</button>`).join('');
+  $('#svIntro').textContent = `Four quick questions so we can make Barhop better for you. You get ${SURVEY_POINTS} points for answering.`;
+  $('#svFav').value = '';
+  renderSurvey();
+  $('#surveyDlg').hidden = false;
+  $('#svTitle').focus();
+}
+function renderSurvey() {
+  // tapping in order ranks: each chosen chip shows its number
+  const ranked = (box, list) => $(box).querySelectorAll('button').forEach(b => {
+    const i = list.indexOf(b.dataset.key), rk = b.querySelector('.rk');
+    b.setAttribute('aria-pressed', i >= 0); rk.hidden = i < 0; rk.textContent = i + 1;
+    b.setAttribute('aria-label', b.dataset.label + (i >= 0 ? `, number ${i + 1}` : ''));
+  });
+  ranked('#svDrinks', sv.drinks); ranked('#svPrio', sv.priorities);
+  $('#svPrice').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.key === sv.price));
+  $('#svSend').textContent = `Send · +${SURVEY_POINTS} points`;
+  $('#svSend').disabled = !(sv.drinks.length && sv.price && sv.priorities.length);
+  $('#svErr').hidden = true;
+}
+function closeSurvey() { $('#surveyDlg').hidden = true; sv = null; svFrom?.focus?.(); }
+function surveyLater() {
+  store.set('bh-survey-later', todayDC()); closeSurvey();
+  toast("No problem, we'll ask again tomorrow.");
+}
+$('#surveyDlg').addEventListener('click', e => {
+  if (e.target.id === 'surveyDlg' || e.target.id === 'svLater') return surveyLater();
+  const c = e.target.closest('button'); if (!c || !sv) return;
+  const box = c.parentElement.id;
+  if (box === 'svDrinks' || box === 'svPrio') {
+    const list = box === 'svDrinks' ? sv.drinks : sv.priorities, i = list.indexOf(c.dataset.key);
+    if (i >= 0) list.splice(i, 1); else list.push(c.dataset.key);
+    renderSurvey();
+  } else if (box === 'svPrice') { sv.price = sv.price === c.dataset.key ? null : c.dataset.key; renderSurvey(); }
+  else if (c.id === 'svSend') submitSurvey();
+});
+async function submitSurvey() {
+  const err = m => { $('#svErr').textContent = m; $('#svErr').hidden = false; };
+  const favorite = $('#svFav').value.trim().replace(/\s+/g, ' ');
+  if (/https?:|www\./i.test(favorite)) return err('Just the drink, please: no links.');
+  // with two of the three priorities ranked, the last one is implied
+  const all = PRIORITIES.map(p => p[0]);
+  const priorities = sv.priorities.length === all.length - 1 ? [...sv.priorities, all.find(k => !sv.priorities.includes(k))] : sv.priorities;
+  const btn = $('#svSend'); btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const r = await sendSurvey({ drinks: sv.drinks, favorite, price: sv.price, priorities });
+    store.set('bh-survey', 'done'); S.surveyDue = false;
+    S.points = r.points; store.set('bh-points', r.points);
+    closeSurvey(); render();
+    toast(r.earned ? `Thanks! +${r.earned} points · ${r.points} total` : 'Thanks! Your answers are saved.');
+  } catch {
+    renderSurvey(); err("Couldn't send your answers. Check your connection and try again.");
+  }
+}
+
 let tt = 0;
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => { el.hidden = true; }, 3500); }
 
@@ -471,6 +554,7 @@ function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = 
 initMap();
 refresh();
 loadVibes();
+setTimeout(checkSurvey, 1200); // after the map and prices have appeared
 setInterval(() => { if (!document.hidden) { refresh(); loadVibes(); if (!S.when) render(); } }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); loadVibes(); render(); } });
 try { navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(true); }).catch(() => { }); } catch { }

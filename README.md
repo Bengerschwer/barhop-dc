@@ -14,6 +14,8 @@ At the top of the map, testers pick one or more drink types (beer, cocktails, wi
 
 Testers at a bar can also **share the vibe**: how crowded it is (1–10), the cover, the line and the music, for points: 5 for the crowd and 5 more for each other detail, up to 20 a report. A **❗** on a pin means the bar is packed (8 or more); **💤** means it's quiet (3 or less). The details are on the bar's page. This needs a free Supabase database; see [docs/vibe-reports.md](docs/vibe-reports.md).
 
+New testers get a **four-question survey** on first open: their favorite drink types (ranked), their favorite drink, what they like to pay and what matters most when picking a bar (price, selection or vibe). It's worth 20 points, can be put off until the next day, and the answers go to the same database. See [docs/survey.md](docs/survey.md).
+
 Testers open one link and add the app to their iPhone Home Screen. When the team adds or changes a price, testers see it within a minute or two, with no app update.
 
 - **The app** (for testers): `https://<your-github-name>.github.io/barhop-dc/`
@@ -34,7 +36,7 @@ GitHub Actions: checks the data ──► builds the site ──► GitHub Pages
                                          when the app opens and every minute
 ```
 
-The prices need no server or database: they live in two CSV files in this repository, so every change is saved in the history and can be undone. The one exception is vibe reports from testers, which are stored in a small Supabase database (`supabase/vibe.sql`), because testers can't write to the repository.
+The prices need no server or database: they live in two CSV files in this repository, so every change is saved in the history and can be undone. The one exception is what testers send from the app (vibe reports and survey answers), which is stored in a small Supabase database (`supabase/setup.sql`), because testers can't write to the repository.
 
 ## One-time setup
 
@@ -167,12 +169,14 @@ app/                   the website (copied to GitHub Pages as-is)
   js/data.js           CSV, day, time, price and category rules, and which price a pin shows; shared by app, editor and checks
   js/app.js            map, filters, list, bar details, "when are you going" picker
   js/editor.js         editor and publish-to-GitHub logic
-  js/vibe.js           vibe reports: talks to the Supabase database
-  js/config.js         city, time zone, map center, repository, vibe report database
+  js/db.js             talks to the Supabase database
+  js/vibe.js           vibe reports
+  js/survey.js         the new-user survey
+  js/config.js         city, time zone, map center, repository, Supabase database
   sw.js, manifest.webmanifest, icons/   Home Screen app and offline support
   vendor/leaflet/      map library (Leaflet 1.9.4, BSD-2-Clause)
 data/                  bars and drink prices (edit these)
-supabase/vibe.sql      the vibe reports database: table, rules and functions (run once in Supabase)
+supabase/setup.sql     the database for vibe reports and the survey: tables, rules and functions (run in Supabase)
 scripts/               validate.mjs (data check), build.mjs, serve.mjs (local preview)
 .github/workflows/     publish.yml (check + deploy on push), check.yml (check pull requests)
 ```

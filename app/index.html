@@ -81,6 +81,26 @@
   </div>
 </div>
 
+<div class="dlg" id="surveyDlg" role="dialog" aria-modal="true" aria-labelledby="svTitle" hidden>
+  <div class="dlgcard vf">
+    <div><h2 id="svTitle" tabindex="-1">Welcome to Barhop!</h2>
+      <p class="small" id="svIntro"></p></div>
+    <div class="q">Rank your favorite drinks <span class="opt">tap in order</span></div>
+    <div class="daychips rank" id="svDrinks" role="group" aria-label="Favorite drinks, favorite first"></div>
+    <label class="field">Your favorite drink, brand and all (optional)<input type="text" id="svFav" maxlength="100" placeholder="Like a Modelo, a Tito's and soda or an Aperol spritz" autocomplete="off"></label>
+    <div class="q">What do you usually like to pay for a drink?</div>
+    <div class="daychips" id="svPrice" role="group" aria-label="What you usually like to pay for a drink"></div>
+    <div class="q">What matters most when you pick a bar? <span class="opt">tap in order</span></div>
+    <div class="daychips rank" id="svPrio" role="group" aria-label="What matters most, most important first"></div>
+    <p class="small">Selection = the drinks they have. Vibe = the crowd, music, cover and line.</p>
+    <p class="err" id="svErr" hidden></p>
+    <div class="dlgacts">
+      <button class="btn alt" id="svLater">Not now</button>
+      <button class="btn" id="svSend" disabled>Send</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" role="status" hidden></div>
 
 <script src="vendor/leaflet/leaflet.js"></script>

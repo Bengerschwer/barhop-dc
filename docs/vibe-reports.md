@@ -27,13 +27,13 @@ On iPhone, the Home Screen app and Safari keep separate points, and deleting the
 
 ## One-time setup (about 10 minutes)
 
-Reports need a small database, because GitHub Pages can only serve files. The app uses [Supabase](https://supabase.com), a hosted database with a free plan. Until it's set up, the vibe feature stays hidden and the rest of the app works as before.
+Reports need a small database, because GitHub Pages can only serve files. The app uses [Supabase](https://supabase.com), a hosted database with a free plan. The same database holds the [new-user survey](survey.md). Until it's set up, both stay hidden and the rest of the app works as before.
 
 1. **Create the project.** Sign up at supabase.com and create a new project. Name it `barhop-dc`, choose the US East region (closest to DC), and set a strong database password. Save the password in a password manager; the app doesn't need it. Wait a minute or two while the project starts.
-2. **Create the reports table.** In the project, open the **SQL Editor** from the left sidebar and start a new query. Paste the whole of [`supabase/vibe.sql`](../supabase/vibe.sql) and click **Run**. It should say it succeeded. Running it again later is safe.
+2. **Create the tables.** In the project, open the **SQL Editor** from the left sidebar and start a new query. Paste the whole of [`supabase/setup.sql`](../supabase/setup.sql) and click **Run**. It should say it succeeded. Running it again later is safe. (It used to be called `vibe.sql`.)
 3. **Copy two values.** Click **Connect** at the top of the project. It shows the **Project URL** (`https://<something>.supabase.co`) and the **publishable key** (it starts with `sb_publishable_`). You can also find the key under **Settings › API Keys**.
    - Only copy the **publishable** key. Never use the **secret** key (`sb_secret_…`) or the `service_role` key: those can do anything to the database.
-4. **Turn the feature on.** On GitHub, open [`app/js/config.js`](../app/js/config.js), click the pencil icon, paste the two values into `url` and `key` under `vibe`, and commit. Both values are public by design: anyone can see them in the app, and the database only allows what `vibe.sql` permits (sending a report and reading the recent vibe). Or send them to Claude and it will do this step.
+4. **Turn the feature on.** On GitHub, open [`app/js/config.js`](../app/js/config.js), click the pencil icon, paste the two values into `url` and `key` under `vibe`, and commit. Both values are public by design: anyone can see them in the app, and the database only allows what `setup.sql` permits (sending a report or survey answers, and reading the recent vibe). Or send them to Claude and it will do this step.
 5. **Check it.** A minute or two later, open the app and tap a bar. "The vibe right now" appears on its page. In the team preview (`…/barhop-dc/?preview`) you can share a test report from anywhere.
 
 ## Looking after it
@@ -41,8 +41,8 @@ Reports need a small database, because GitHub Pages can only serve files. The ap
 - **See every report:** in Supabase, open the **Table Editor** and the `vibe_reports` table. Each row has the time, bar, crowd, cover (yes or no), the cover price in cents (if given), the line (minutes), genre, song and the points it earned.
 - **Remove a report** (a rude song name, a test, an obviously fake crowd): select the row in the Table Editor and delete it. It disappears from the app within a minute.
 - **Clear test reports** before inviting testers: in the SQL Editor, run `truncate public.vibe_reports;`. This also resets everyone's points.
-- **When `supabase/vibe.sql` changes** (Claude will say so): open it on GitHub, copy it, paste it into a new query in the SQL Editor and click **Run**. It upgrades the database in place and keeps every report and everyone's points. If it warns about dropping functions, run it anyway: they're recreated right after.
-- **Change the rules** (time windows, limits, points): they're in `supabase/vibe.sql`. Edit the file, run it again in the SQL Editor, and commit it. The points the form shows come from `POINTS` in `app/js/vibe.js` (and the "+5" hints in `app/index.html`); keep them in step. The 200 m distance is `radiusM` in `app/js/config.js`.
+- **When `supabase/setup.sql` changes** (Claude will say so): open it on GitHub, copy it, paste it into a new query in the SQL Editor and click **Run**. It upgrades the database in place and keeps every report, survey answer and point. If it warns about dropping functions, run it anyway: they're recreated right after.
+- **Change the rules** (time windows, limits, points): they're in `supabase/setup.sql`. Edit the file, run it again in the SQL Editor, and commit it. The points the form shows come from `POINTS` in `app/js/vibe.js` (and the "+5" hints in `app/index.html`); keep them in step. The 200 m distance is `radiusM` in `app/js/config.js`.
 - **If the project is paused:** Supabase can pause free projects that go unused for a while. The app keeps working without vibe reports until someone restores the project from the Supabase dashboard.
 
 ## Limits of this beta version

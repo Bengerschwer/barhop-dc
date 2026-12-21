@@ -2,7 +2,7 @@
 // so testers see new happy hours as soon as they are published.
 const VERSION = '__BUILD__'; // replaced with the commit id on deploy
 const CACHE = 'barhop-' + VERSION;
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/data.js', 'js/config.js', 'js/vibe.js',
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/data.js', 'js/config.js', 'js/db.js', 'js/vibe.js', 'js/survey.js',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'manifest.webmanifest',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon.svg'];
 

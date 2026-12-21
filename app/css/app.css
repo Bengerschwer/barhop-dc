@@ -100,6 +100,7 @@ svg .fill{fill:currentColor;stroke:none}
 .empty h2{font-size:22px;margin-bottom:6px}
 .empty p{color:var(--mut);margin:0 0 12px}
 .empty .btns{display:flex;gap:8px;flex-wrap:wrap}
+.svcta{width:100%;margin-top:16px}
 .install{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:start;background:var(--pan2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .install svg{width:17px;height:17px;vertical-align:-3px;color:#4ea1ff}
 .install button{border:0;background:none;color:var(--mut);min-width:32px;min-height:32px;font-size:18px;line-height:1}
@@ -162,6 +163,10 @@ select{background:var(--pan2);border:1px solid var(--line);border-radius:12px;mi
 .crowd.unset::-moz-range-thumb{background:var(--pan2);box-shadow:0 0 0 2px var(--cream)}
 .ends{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:-6px}
 .vf .err{color:var(--hot2);font-weight:650;margin:0}
+/* ranked choices in the survey: tap order sets the rank, shown as a number */
+.rank button{display:inline-flex;align-items:center;gap:6px}
+.rank .rk[hidden]{display:none}
+.rank .rk{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:50%;background:var(--hot);color:#1a0a10;font-size:12px;font-weight:800}
 
 #toast{position:fixed;z-index:1100;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%);background:var(--cream);color:#1a0a10;border-radius:14px;padding:10px 16px;font-weight:650;box-shadow:0 8px 30px #000b;max-width:calc(100% - 32px)}
 
