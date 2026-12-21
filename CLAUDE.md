@@ -8,7 +8,7 @@ A beta, tested with friends in Washington, DC: a map of bars where each pin show
 
 - **Pin colors:** coral = happy hour on now, cream = a drink at its usual price, dark with a coral outline = happy hour later today, small grey dot = nothing to show (fainter when the bar is closed).
 - **Map filters:** a "Happy hours only" switch pinned at the start of the drink-type chip row, and a price slider ($2–$20, far right = any price) on its own row below. Drink types are multi-select: each chip toggles, "All drinks" clears them (`S.cats`, `[]` = all; picking all six resets to `[]`). Drink types, switch and slider persist in localStorage (`bh-cats`, which replaced the single-choice `bh-filter`; the old value is read once as a migration).
-- **Vibe reports (Dec 2026):** testers at a bar share the crowd (1–10 slider), cover, line, music genre and a song, for 10 points per report. Pins get a reaction-style badge: ❗ at a rounded average crowd of 8+, 💤 at 3 or less. Details are on the bar page. Hidden until `CONFIG.vibe.url`/`key` are set. See "Vibe reports" below and `docs/vibe-reports.md`.
+- **Vibe reports (Dec 2026):** testers at a bar share the crowd (1–10 slider), cover (price optional), line, music genre and a song, for 5 points plus 5 per extra detail (cover, line, music), up to 20 a report. Pins get a reaction-style badge: ❗ at a rounded average crowd of 8+, 💤 at 3 or less. Details are on the bar page. Hidden until `CONFIG.vibe.url`/`key` are set. See "Vibe reports" below and `docs/vibe-reports.md`.
 - **Bar details:** tapping a pin shows the bar: open status, the vibe right now, happy hour drinks with usual prices crossed out, usual prices (minus drinks whose happy hour is on now), the weekly schedule, opening hours, Directions (Apple Maps on iPhone) and a Reviews link (Google Maps search).
 
 Testers install it on iPhone with Share › Add to Home Screen.
@@ -53,12 +53,13 @@ An earlier interactive prototype covered the bar side: price steppers, one-tap "
   - **Startup diagnostics:** an inline script in `index.html` shows a reason, or a checklist after 12 s, if the module fails to start. GitHub calls time out after 20 s with a readable error.
 - **Vibe reports** are the only data testers write, so they live in a Supabase project (hosted Postgres, free plan), not the repo.
   - **Database** (`supabase/vibe.sql`, rerunnable): table `vibe_reports` has RLS on with no policies and grants revoked from anon/authenticated, so the API can't touch it directly. The app calls three `security definer` functions over PostgREST (`POST /rest/v1/rpc/...`):
-    - `submit_vibe`: rate limits of 1 per bar per 20 min and 6 per hour per device; returns `{ok, earned, points}` or `{ok:false, error:'too_soon'|'too_many'}`.
-    - `vibe_now`: windows of crowd average 90 min, line 60 min, cover 3 h, genre 90 min, songs 60 min (last 3).
-    - `vibe_points`: 10 per report.
+    - `submit_vibe`: rate limits of 1 per bar per 20 min and 6 per hour per device. Computes the points (5 + 5 each for cover, line, music = genre or song) and stores them in the row's `points`. Returns `{ok, earned, points}` or `{ok:false, error:'too_soon'|'too_many'}`.
+    - `vibe_now`: windows of crowd average 90 min, line 60 min, cover 3 h, genre 90 min, songs 60 min (last 3). Cover is the latest answer (`cover` true/false); when it's a cover with no price, `cover_cents` is the latest price given since the last "no cover".
+    - `vibe_points`: the sum of the device's `points`. Reports from before Dec 21, 2026 were backfilled with the flat 10 they earned.
 
-    Check constraints validate everything, including a genre allowlist and no links in songs. Grants are explicit because Supabase is moving to opt-in grants for new objects.
-  - **Client:** `app/js/vibe.js` sends the publishable key in the `apikey` header only. A legacy `eyJ…` anon key also goes in `Authorization: Bearer`. Supabase docs say publishable keys must not go in Authorization. `POINTS_PER_REPORT` duplicates the SQL's 10.
+    Cover columns: `cover` (true/false/null) plus `cover_cents` (price, 0 for no cover, null if not given), tied by a check. Check constraints validate everything, including a genre allowlist and no links in songs. Grants are explicit because Supabase is moving to opt-in grants for new objects.
+  - **Changing the schema:** the team runs `vibe.sql` against a live database with reports, so every change must upgrade in place and stay rerunnable: `add column if not exists` plus a backfill, `drop constraint if exists` before `add constraint`, `drop function if exists` with the old argument list when a signature changes (an overload would make PostgREST calls ambiguous) or before recreating a function whose result columns change. It ends with `notify pgrst, 'reload schema'`. Test by loading the previous version from git, adding reports, then running the new file twice. Tell the team to re-run it; the deployed app has to keep working until they do.
+  - **Client:** `app/js/vibe.js` sends the publishable key in the `apikey` header only. A legacy `eyJ…` anon key also goes in `Authorization: Bearer`. Supabase docs say publishable keys must not go in Authorization. `POINTS`/`pointsFor` duplicate the SQL's points rule for the form's live total (the toast uses the database's `earned`). `sendVibe` sends `p_cover` only for a cover with no price, so every other report still works on a database that predates it.
   - **Identity:** a random 32-hex device id in localStorage (`bh-device`). There are no accounts, so points are per device; `bh-points` caches the total.
   - **At-the-bar check:** client-side, a fresh GPS fix (`maximumAge: 0`; a cached fix let a just-arrived tester fail) within `CONFIG.vibe.radiusM` (200 m) plus accuracy (capped at 100). Skipped in `?preview`.
   - **Display:** `liveVibe()` shows vibes only for "Now" and while the bar isn't closed. Badges use the rounded average (`crowdBadge`). Vibes are fetched with the 60 s refresh and on foreground; if the database is unreachable, the app quietly shows none.
@@ -105,7 +106,7 @@ npm run build   # build _site/ (gitignored)
 
 ## Status at handoff (Dec 2026)
 
-- **Vibe reports:** code shipped; waiting for the team to create the Supabase project and send the URL and publishable key for `app/js/config.js` (steps in `docs/vibe-reports.md`).
+- **Vibe reports:** live. The team created the Supabase project and set `app/js/config.js` themselves on Dec 20. On Dec 21 the points became per detail and the cover price optional, which needs `supabase/vibe.sql` re-run in their SQL Editor. Until then, reports earn the old flat 10 and "there's a cover" with no price fails to send. supabase.co isn't on this container's network allowlist, so checking their project from here needs the host allowed.
 - **Live:** 4 Georgetown bars entered by the team through the editor, all 13 happy hour rows with usual prices. The sample bars have been removed. No opening hours entered yet, so prices show at any time of day.
 - **Open report:** once, the editor stuck on "Loading"; the cause couldn't be reproduced. The diagnostics above were added so the page now says what's wrong.
 - **Ideas not built yet:**

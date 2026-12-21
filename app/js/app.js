@@ -3,7 +3,7 @@ import {
   CATS, FILTER_CATS, DAYS, DAY_NAMES, buildModel, pick, nextHH, effPrice, isOn, laterToday, byPrice, daysLabel, timeLabel, money,
   usualPrices, isOpen, openWindow, nextOpen, hoursByDay,
 } from './data.js';
-import { vibeOn, fetchVibes, sendVibe, myPoints, crowdBadge, crowdLabel, lineLabel, GENRES, LINES, POINTS_PER_REPORT } from './vibe.js';
+import { vibeOn, fetchVibes, sendVibe, myPoints, crowdBadge, crowdLabel, lineLabel, GENRES, LINES, POINTS, MAX_POINTS, pointsFor } from './vibe.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -212,13 +212,13 @@ function vibeHTML(b, t) {
     rows.push(['Crowd', `<span class="meter" style="--n:${n}" aria-hidden="true"><i></i></span><b>${n}/10</b> ${esc(crowdLabel(n))}${bd ? ' ' + bd.emoji : ''}`,
       `${v.crowdReports} report${v.crowdReports === 1 ? '' : 's'}`]);
   }
-  if (v && v.cover != null) rows.push(['Cover', v.cover === 0 ? 'No cover' : `<b>${esc(money(v.cover / 100))}</b> cover`, ago(v.coverAt)]);
+  if (v && v.cover != null) rows.push(['Cover', !v.cover ? 'No cover' : v.coverCents ? `<b>${esc(money(v.coverCents / 100))}</b> cover` : '<b>Yes</b>, price not shared yet', ago(v.coverAt)]);
   if (v && v.line != null) rows.push(['Line', v.line === 0 ? 'No line' : `<b>${esc(lineLabel(v.line))}</b> wait`, ago(v.lineAt)]);
   const music = v ? [v.genre && esc(GENRES[v.genre]), ...v.songs.map(x => '“' + esc(x) + '”')].filter(Boolean) : [];
   if (music.length) rows.push(['Music', music.join(' · '), '']);
   return `<div class="vibe"><h3>The vibe right now</h3>
     ${rows.length ? rows.map(([k, val, when]) => `<div class="vr"><span>${k}</span><span>${val}</span><small>${esc(when)}</small></div>`).join('') : '<p class="meta">No one has shared the vibe here in the last 90 minutes.</p>'}
-    <button class="btn" data-vibe="${esc(b.id)}">${rows.length ? 'Share the vibe' : 'Be the first to share the vibe'} · +${POINTS_PER_REPORT} points</button>
+    <button class="btn" data-vibe="${esc(b.id)}">${rows.length ? 'Share the vibe' : 'Be the first to share the vibe'} · up to +${MAX_POINTS} points</button>
     <p class="note">From testers at the bar${v ? `, last one ${esc(ago(v.last))}` : ''}.${S.points ? ` You have ${S.points} points.` : ''}</p></div>`;
 }
 
@@ -397,7 +397,7 @@ async function openVibe(id) {
     }
     $('#toast').hidden = true;
   }
-  vf = { bar: b.id, crowd: null, cover: null, line: null, genre: null };
+  vf = { bar: b.id, crowd: null, cover: null, line: null, genre: null, song: '' };
   $('#vibeBar').textContent = b.name;
   $('#crowd').value = 5; $('#coverIn').value = ''; $('#songIn').value = '';
   $('#lineOpts').innerHTML = LINES.map(([m, l]) => `<button data-line="${m}" aria-pressed="false">${l}</button>`).join('');
@@ -416,13 +416,14 @@ function renderVibeForm() {
   $('#coverAmt').hidden = vf.cover !== 'paid';
   $('#lineOpts').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.line === vf.line));
   $('#genreOpts').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.genre === vf.genre));
-  $('#vibePts').textContent = `You get ${POINTS_PER_REPORT} points for sharing.${S.points ? ` You have ${S.points}.` : ''}`;
-  $('#vibeSend').textContent = `Send · +${POINTS_PER_REPORT} points`;
+  $('#vibePts').textContent = `${POINTS.crowd} points for the crowd, plus ${POINTS.detail} each for the cover, line and music.${S.points ? ` You have ${S.points}.` : ''}`;
+  $('#vibeSend').textContent = `Send · +${pointsFor(vf)} points`;
   $('#vibeSend').disabled = c == null;
   $('#vibeErr').hidden = true;
 }
 function closeVibe() { $('#vibeDlg').hidden = true; vf = null; vfFrom?.focus?.(); }
 $('#crowd').addEventListener('input', e => { vf.crowd = +e.target.value; renderVibeForm(); });
+$('#songIn').addEventListener('input', e => { if (vf) { vf.song = e.target.value.trim(); renderVibeForm(); } });
 $('#vibeDlg').addEventListener('click', e => {
   if (e.target.id === 'vibeDlg' || e.target.id === 'vibeCancel') return closeVibe();
   const c = e.target.closest('button'); if (!c || !vf) return;
@@ -434,17 +435,20 @@ $('#vibeDlg').addEventListener('click', e => {
 });
 async function submitVibe() {
   const err = m => { $('#vibeErr').textContent = m; $('#vibeErr').hidden = false; };
-  let cover = vf.cover;
-  if (cover === 'paid') {
-    const m = $('#coverIn').value.trim().match(/^\$?\s*(\d{1,3}(?:\.\d{1,2})?)$/);
-    if (!m || +m[1] > 200) return err('Enter the cover price, like $10.');
-    cover = Math.round(+m[1] * 100);
+  // the cover price is optional: "There's a cover" with the box left empty is still useful
+  const cover = vf.cover == null ? null : vf.cover === 'paid';
+  let coverCents = null;
+  const amt = $('#coverIn').value.trim();
+  if (cover && amt) {
+    const m = amt.match(/^\$?\s*(\d{1,3}(?:\.\d{1,2})?)$/);
+    if (!m || +m[1] > 200) return err('Enter the cover price like $10, or leave it empty.');
+    coverCents = Math.round(+m[1] * 100) || null;
   }
   const song = $('#songIn').value.trim().replace(/\s+/g, ' ');
   if (/https?:|www\./i.test(song)) return err('Just the song or artist name, please: no links.');
   const btn = $('#vibeSend'); btn.disabled = true; btn.textContent = 'Sending…';
   try {
-    const r = await sendVibe({ bar: vf.bar, crowd: vf.crowd, cover, line: vf.line, genre: vf.genre, song: song || null });
+    const r = await sendVibe({ bar: vf.bar, crowd: vf.crowd, cover, coverCents, line: vf.line, genre: vf.genre, song: song || null });
     if (!r.ok) {
       renderVibeForm();
       return err(r.error === 'too_soon' ? "You shared the vibe here less than 20 minutes ago. Try again a bit later."

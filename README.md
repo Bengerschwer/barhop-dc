@@ -11,7 +11,7 @@ Bars with opening hours only show prices while they're open.
 
 At the top of the map, testers pick one or more drink types (beer, cocktails, wine, seltzer, shots and spirits, non-alcoholic); tapping a type turns it on or off, and **All drinks** clears them. They can also switch on **Happy hours only**, or slide the **price** down to see only drinks under, say, $8.
 
-Testers at a bar can also **share the vibe**: how crowded it is (1–10), the cover, the line and the music, for 10 points a report. A **❗** on a pin means the bar is packed (8 or more); **💤** means it's quiet (3 or less). The details are on the bar's page. This needs a free Supabase database; see [docs/vibe-reports.md](docs/vibe-reports.md).
+Testers at a bar can also **share the vibe**: how crowded it is (1–10), the cover, the line and the music, for points: 5 for the crowd and 5 more for each other detail, up to 20 a report. A **❗** on a pin means the bar is packed (8 or more); **💤** means it's quiet (3 or less). The details are on the bar's page. This needs a free Supabase database; see [docs/vibe-reports.md](docs/vibe-reports.md).
 
 Testers open one link and add the app to their iPhone Home Screen. When the team adds or changes a price, testers see it within a minute or two, with no app update.
 

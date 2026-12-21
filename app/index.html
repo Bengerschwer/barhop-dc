@@ -65,12 +65,12 @@
     <div class="q"><label for="crowd">How crowded is it?</label> <b id="crowdLabel">Slide to choose</b></div>
     <input type="range" id="crowd" class="crowd" min="1" max="10" step="1" value="5" aria-describedby="crowdLabel">
     <div class="ends" aria-hidden="true"><span>1 · Empty</span><span>10 · Packed</span></div>
-    <div class="q">Cover <span class="opt">optional</span></div>
+    <div class="q">Cover <span class="opt">optional · +5</span></div>
     <div class="daychips" id="coverOpts" role="group" aria-label="Cover"><button data-cover="0" aria-pressed="false">No cover</button><button data-cover="paid" aria-pressed="false">There's a cover</button></div>
-    <label class="field" id="coverAmt" hidden>Cover price<input type="text" id="coverIn" inputmode="decimal" placeholder="$10" autocomplete="off"></label>
-    <div class="q">Line to get in <span class="opt">optional</span></div>
+    <label class="field" id="coverAmt" hidden>Cover price (optional)<input type="text" id="coverIn" inputmode="decimal" placeholder="$10" autocomplete="off"></label>
+    <div class="q">Line to get in <span class="opt">optional · +5</span></div>
     <div class="daychips" id="lineOpts" role="group" aria-label="Line to get in"></div>
-    <div class="q">Music <span class="opt">optional</span></div>
+    <div class="q">Music <span class="opt">optional · +5 for a genre or a song</span></div>
     <div class="daychips" id="genreOpts" role="group" aria-label="Music"></div>
     <label class="field">Song playing (optional)<input type="text" id="songIn" maxlength="80" placeholder="Song or artist" autocomplete="off"></label>
     <p class="err" id="vibeErr" hidden></p>

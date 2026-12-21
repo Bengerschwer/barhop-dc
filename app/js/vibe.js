@@ -4,7 +4,12 @@
 // the database only allows what vibe.sql permits. Until CONFIG.vibe is filled in, the feature stays hidden.
 import { CONFIG } from './config.js';
 
-export const POINTS_PER_REPORT = 10; // keep in step with submit_vibe() in supabase/vibe.sql
+// Points for a report: 5 for the crowd, plus 5 each for the cover, the line and the music (a genre or a song).
+// The database decides what a report earns; keep these in step with submit_vibe() in supabase/vibe.sql
+// and the "+5" hints in index.html.
+export const POINTS = { crowd: 5, detail: 5 };
+export const MAX_POINTS = POINTS.crowd + 3 * POINTS.detail;
+export const pointsFor = v => POINTS.crowd + POINTS.detail * [v.cover != null, v.line != null, !!(v.genre || v.song)].filter(Boolean).length;
 export const vibeOn = () => !!(CONFIG.vibe && CONFIG.vibe.url && CONFIG.vibe.key);
 
 // Genre keys match the check in supabase/vibe.sql.
@@ -52,20 +57,28 @@ async function rpc(fn, body = {}) {
   } finally { clearTimeout(timer); }
 }
 
-// The vibe at every bar with recent reports: Map(bar id -> { crowd, crowdReports, cover, coverAt, line, lineAt, genre, songs, last }).
-// cover is in cents (0 = no cover), line in minutes (0 = no line); null means nobody reported it recently.
+// The vibe at every bar with recent reports:
+// Map(bar id -> { crowd, crowdReports, cover, coverCents, coverAt, line, lineAt, genre, songs, last }).
+// cover is true (there's a cover), false (no cover) or null (nobody said recently); coverCents is its price,
+// or null when nobody gave one. line is in minutes (0 = no line), or null.
 export async function fetchVibes() {
   const rows = await rpc('vibe_now');
   return new Map(rows.map(r => [r.bar_id, {
     crowd: r.crowd == null ? null : +r.crowd, crowdReports: r.crowd_reports || 0,
-    cover: r.cover_cents, coverAt: r.cover_at, line: r.line_min, lineAt: r.line_at,
+    // a database set up before Dec 2026 has no cover column, only the price
+    cover: r.cover ?? (r.cover_cents == null ? null : r.cover_cents > 0), coverCents: r.cover_cents || null, coverAt: r.cover_at,
+    line: r.line_min, lineAt: r.line_at,
     genre: GENRES[r.genre] ? r.genre : null, songs: r.songs || [], last: r.last_report,
   }]));
 }
-// Send a report: { bar, crowd, cover (cents or null), line (minutes or null), genre, song }.
+// Send a report: { bar, crowd, cover (true, false or null), coverCents (or null), line (minutes or null), genre, song }.
 // Resolves to { ok: true, earned, points } or { ok: false, error: 'too_soon' | 'too_many' }.
+// A price (or 0 for no cover) tells the database everything, so p_cover is sent only for a cover with no price.
+// That keeps the other reports working with a database set up before p_cover existed.
 export const sendVibe = v => rpc('submit_vibe', {
   p_bar_id: v.bar, p_device: device(), p_crowd: v.crowd,
-  p_cover_cents: v.cover ?? null, p_line_min: v.line ?? null, p_genre: v.genre || null, p_song: v.song || null,
+  p_cover_cents: v.cover === false ? 0 : v.cover ? v.coverCents ?? null : null,
+  ...(v.cover && v.coverCents == null ? { p_cover: true } : {}),
+  p_line_min: v.line ?? null, p_genre: v.genre || null, p_song: v.song || null,
 });
 export const myPoints = () => rpc('vibe_points', { p_device: device() });
